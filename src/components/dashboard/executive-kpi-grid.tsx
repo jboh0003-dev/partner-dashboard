@@ -13,7 +13,7 @@ type ExecutiveKpiGridProps = {
     | "newContractsPreviousMonth"
     | "contactCount"
     | "trainingAttendeeCount"
-  >;
+  > & { trainingUniqueCount: number };
   currentYear: number;
   compact?: boolean;
 };
@@ -66,9 +66,9 @@ export function ExecutiveKpiGrid({ stats, currentYear, compact = false }: Execut
       <Link href="/dashboard/trainings" className={cardClass}>
         <p className="text-[14px] font-semibold leading-snug text-slate-900">교육 참석 이력</p>
         <p className="mt-1 text-[1.65rem] font-bold tabular-nums leading-none tracking-tight text-slate-950">
-          {stats.trainingAttendeeCount.toLocaleString("ko-KR")}
+          {stats.trainingAttendeeCount.toLocaleString("ko-KR")}건
         </p>
-        <p className="mt-auto pt-2 text-[12px] font-medium text-slate-600">{currentYear}년 누적 참석 이력</p>
+        <p className="mt-auto pt-2 text-[12px] font-medium text-slate-600">{currentYear}년 · 중복제외 {stats.trainingUniqueCount.toLocaleString("ko-KR")}명</p>
       </Link>
     </section>
   );
