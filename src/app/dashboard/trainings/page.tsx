@@ -325,9 +325,9 @@ export default async function TrainingsPage({
 
       {tab !== "recruitment" ? (
         <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiBox label={`${summarySelectedYear ?? "전체"}년 중복제외 참석자`} value={kpi.uniqueAttendees} tone="blue" />
-          <KpiBox label="참여연인원 (월별 합계)" value={kpi.participationCount} tone="violet" />
-          <KpiBox label="참석 파트너" value={kpi.partnerCount} tone="slate" />
+          <KpiBox label={`${summarySelectedYear ?? "전체"}년 중복제외 참석자`} value={kpi.uniqueAttendees} unit="명" tone="blue" />
+          <KpiBox label="참여연인원 (월별 합계)" value={kpi.participationCount} unit="명" tone="violet" />
+          <KpiBox label="참석 파트너" value={kpi.partnerCount} unit="개사" tone="slate" />
           <KpiCard label="최근 교육월" value={kpi.latestMonth} tone="emerald" />
         </section>
       ) : null}
@@ -748,10 +748,12 @@ function Th({
 }
 
 function KpiBox({
+  unit,
   label,
   value,
   tone
 }: {
+  unit: string;
   label: string;
   value: number;
   tone: "slate" | "blue" | "emerald" | "violet";
@@ -767,7 +769,7 @@ function KpiBox({
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="text-sm font-semibold text-slate-800">{label}</div>
       <div className={`mt-2 text-3xl font-bold tabular-nums ${toneClass}`}>
-        {value.toLocaleString("ko-KR")}
+        {value.toLocaleString("ko-KR")}{unit}
       </div>
     </div>
   );
