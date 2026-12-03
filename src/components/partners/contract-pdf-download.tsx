@@ -38,7 +38,7 @@ export function ContractPdfDownload({ company, ceo, business, grade, start, end 
   }
   return <div>
     <button type="button" onClick={download} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
-      <Download size={16} />{busy ? "PDF 생성 중…" : "파트너 계약서 PDF 다운로드"}
+      <Download size={16} />{busy ? "PDF 생성 중…" : "새 계약서 PDF 생성·다운로드"}
     </button>
     {error && <p role="alert" className="mt-1 text-sm text-rose-700">{error}</p>}
   </div>;
