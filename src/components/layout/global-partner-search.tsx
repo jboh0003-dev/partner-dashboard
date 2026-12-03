@@ -129,7 +129,7 @@ export function GlobalPartnerSearch() {
                 </div>
                 <div className="mt-0.5 text-[11px] text-slate-500">
                   {partner.external_no ? `No. ${partner.external_no}` : "번호 없음"}
-                  {partner.contact_name ? ` · ${partner.contact_name}` : ""}
+                  {partner.contact_name ? ` · 담당자 ${partner.contact_name}` : ""}
                 </div>
                 {partner.contact_email ? (
                   <div className="mt-0.5 truncate text-[11px] text-slate-400">{partner.contact_email}</div>
