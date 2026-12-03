@@ -1,3 +1,8 @@
+import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
+import { getRealPartnerIdSet } from "@/lib/partners/sample-filter";
+import { EDUCATION_STATUS_ATTENDANCE_SELECT, flattenAttendeeRows } from "@/lib/trainings/education-status-export";
+import { dedupeTrainingAttendanceRows, filterOfficialTrainingAttendees, buildEducationOverview } from "@/lib/trainings/overview-stats";
+import type { Training } from "@/types/training";
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PARTNER_GRADE_LABEL, PARTNER_GRADE_ORDER } from "@/lib/constants";
@@ -20,7 +25,7 @@ export type DashboardRuntimeStats = Pick<
   | "trainingAttendeeCount"
   | "gradeDist"
   | "regionDist"
->;
+> & { trainingUniqueCount: number };
 
 const PARTNER_SELECT =
   "id, company_name, contract_display_name, external_no, memo, is_active, deleted_at, grade, grade_override, grade_change_raw, grade_original, contract_start_date, region_group";
@@ -138,11 +143,23 @@ async function fetchDashboardRuntimeStatsUncached(): Promise<DashboardRuntimeSta
   );
 
   const partnerIds = partners.map((partner) => partner.id);
-  const [contactCount, trainingAttendeeCount] = await Promise.all([
+  const year = new Date().getFullYear();
+  const db = createAdminClient();
+  const [contactCount, courses, attendance] = await Promise.all([
     countRowsByPartnerIds("partner_contacts", partnerIds),
-    countRowsByPartnerIds("training_attendance", partnerIds)
+    db.from("trainings").select("*").eq("training_year", year).is("deleted_at", null),
+    fetchAllRows<Record<string, unknown>>((from, to) => db.from("training_attendance")
+      .select(EDUCATION_STATUS_ATTENDANCE_SELECT).is("deleted_at", null)
+      .order("id").range(from, to))
   ]);
 
+  if (courses.error) throw new Error(courses.error.message);
+  const trainings = (courses.data ?? []) as Training[];
+  const attended = dedupeTrainingAttendanceRows(filterOfficialTrainingAttendees(
+    flattenAttendeeRows(attendance), getRealPartnerIdSet(rawPartners), new Set(trainings.map(t => t.id))
+  ));
+  const trainingAttendeeCount = attended.length;
+  const trainingUniqueCount = buildEducationOverview(trainings, attended).yearly[0]?.uniqueAttendees ?? 0;
   const now = new Date();
   const currentYear = now.getFullYear();
   const prev = previousMonth(now);
@@ -183,6 +200,7 @@ async function fetchDashboardRuntimeStatsUncached(): Promise<DashboardRuntimeSta
     newContractsPreviousMonth,
     contactCount,
     trainingAttendeeCount,
+    trainingUniqueCount,
     gradeDist: buildGradeDist(partners),
     regionDist: buildRegionDist(partners)
   };
@@ -190,7 +208,7 @@ async function fetchDashboardRuntimeStatsUncached(): Promise<DashboardRuntimeSta
 
 const getCachedDashboardRuntimeStats = unstable_cache(
   fetchDashboardRuntimeStatsUncached,
-  ["dashboard-runtime-stats-v2"],
+  ["dashboard-runtime-stats-v3"],
   { revalidate: 60 }
 );
 
