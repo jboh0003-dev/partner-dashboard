@@ -20,7 +20,7 @@ export default function Revenue({viewer,directory,initial,stamp,selected}:{viewe
  useEffect(()=>{
   try{
    const saved=sessionStorage.getItem(key);
-   if(saved){setLocal(JSON.parse(saved));choose("매출")}
+   if(saved){const data=JSON.parse(saved);if(data.checks){setLocal(data);choose("매출")}else{sessionStorage.removeItem(key);error("원본 대조를 위해 CXMS_Local.json을 다시 열어 주세요.")}}
   }catch{error("이 탭의 이전 자료를 복원할 수 없습니다. 파일을 다시 열어 주세요.")}
  },[key]);
  const rows=local?.rows??initial;
@@ -71,13 +71,19 @@ export default function Revenue({viewer,directory,initial,stamp,selected}:{viewe
  <label className={btn+" flex cursor-pointer items-center gap-2 border-white/50 bg-black"}><FileUp size={16}/> {local?"CXMS 갱신":"수주·매출 불러오기"}<input type="file" className="sr-only" accept=".json" onChange={async e=>{
  const f=e.target.files?.[0];e.target.value="";if(!f)return;
  try{const next=parseCXMS(await f.text(),directory);setLocal(next);reset();change("매출");error("");
- try{sessionStorage.removeItem(key);sessionStorage.setItem(key,JSON.stringify(next))}catch{error("현재 화면에서만 조회됩니다. 탭 저장 공간이 부족하거나 차단되었습니다.")}}catch{error("CXMS_Local.json을 읽지 못했습니다. 기존 조회 결과를 유지합니다.")}
+ try{sessionStorage.removeItem(key);sessionStorage.setItem(key,JSON.stringify(next))}catch{error("현재 화면에서만 조회됩니다. 탭 저장 공간이 부족하거나 차단되었습니다.")}}catch(e){const msg=e instanceof Error&&!(e instanceof SyntaxError)&&!(e instanceof TypeError)?e.message:"CXMS_Local.json을 읽지 못했습니다.";error(msg+" 기존 조회 결과를 유지합니다.")}
  }}/></label></div></div>
  <div className="relative mt-5 flex max-w-3xl flex-wrap gap-2">
  <select aria-label="파트너 선택" className="max-w-full rounded-xl bg-white px-3 py-3 text-sm text-black sm:w-56" value={partner} onChange={e=>select(e.target.value)}><option value="">전체 파트너</option>{directory.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
  <label className="flex min-w-48 flex-1 items-center gap-2 rounded-xl bg-white px-4 text-slate-500"><Search size={18}/><input className="min-w-0 flex-1 bg-transparent py-3 text-sm text-black outline-none" type="search" placeholder="파트너명, 고객사, 사업명, 프로젝트코드" value={term} onChange={e=>query(e.target.value)}/></label></div>
  <p className="relative mt-4 text-sm text-slate-200">{local?"CXMS · "+local.time.replace("T"," ").slice(0,16)+" · 수주 "+local.orders+"행 · 매출 "+local.sales+"행":"Partner Connect · "+stamp+" 기준 파트너 영업기회"}　|　{unit}</p></section>
  {err&&<p role="alert">{err}</p>}
+ {local&&<details className="rounded-xl border bg-white px-4 py-3 text-sm">
+ <summary className="cursor-pointer font-semibold">전체 파일 검증 · {local.checks.some(c=>c.missing)?"금액 누락 확인 필요":"건수·금액 대조 일치"} · 수주 {local.checks[0].excluded}건 / 결재완료 매출 {local.checks[1].excluded}건 제외</summary>
+ <p className="my-3 text-xs text-slate-600">필터 적용 전 기준입니다. 매출 {local.sales}건 중 결재 전 {local.sales-local.checks[1].count}건은 대조 대상에서 뺐습니다. 업체 미일치, 중복, 연결 불가 등으로 제외한 내역은 별도 표시합니다.</p>
+ <div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-right tabular-nums"><thead className="bg-slate-50"><tr>{["구분","원본 건수","원본 금액","집계 건수","집계 금액","제외 건수","제외 금액","금액 누락"].map(h=><th key={h} className="p-2 first:text-left">{h}</th>)}</tr></thead>
+ <tbody>{local.checks.map(c=><tr key={c.type}><td className="p-2 text-left">{c.type}</td>{[c.count,c.original,c.included,c.inside,c.excluded,c.outside,c.missing].map((x,i)=><td className="p-2" key={i}>{money(x)}</td>)}</tr>)}</tbody></table></div>
+ </details>}
  <div className="flex flex-wrap items-center justify-between gap-3">{tabs(["전체",...years],fy,year)}<button className={btn} onClick={()=>{reset();pick("")}}>필터 초기화</button></div>
  <div className="grid gap-3 sm:grid-cols-3">{types.map(t=>{const a=valid.filter(r=>r.type===t);return <button key={t} onClick={()=>change(t)} aria-pressed={type===t} className={box+" text-left "+(type===t?"ring-2 ring-black":"hover:border-slate-400")}>
  <div className="flex justify-between text-sm text-slate-600"><span>{t==="영업기회"?"예상 제품금액":t==="수주"?"수주액":"매출액 · 결재완료"}</span>{a.length>0&&<span>{a.length}건</span>}</div>
