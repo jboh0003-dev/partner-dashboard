@@ -1,0 +1,72 @@
+"use client";
+import {useEffect,useState} from "react";
+import {Check,Copy,Download,RefreshCw} from "lucide-react";
+
+const command='python "$env:USERPROFILE\\Downloads\\CXMS_Sync.py"';
+export function Setup({open=false}:{open?:boolean}) {
+  const [copied,mark]=useState(false);
+  return <details open={open} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <summary className="cursor-pointer text-base font-bold">회사 PC에서 CXMS 갱신</summary>
+    <p className="mt-3 text-sm text-slate-600">목동 VPN에 접속한 뒤 실행하세요. 매번 최신 인벤토리·수주·매출을 다시 조회합니다.</p>
+    <div className="my-4 flex flex-wrap items-center gap-3">
+      <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white" href="/api/import/cxms/desktop" download="CXMS_Sync.py">
+        <Download size={16}/> 갱신 프로그램 받기
+      </a>
+      <span className="text-sm text-slate-500">최초 1회만 다운로드 폴더에 저장하세요.</span>
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-100 p-3">
+      <code className="select-all break-all text-sm">{command}</code>
+      <button className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm font-semibold"
+        onClick={async()=>{try{await navigator.clipboard.writeText(command);mark(true)}catch{mark(false)}}}>
+        {copied?<Check size={15}/>:<Copy size={15}/>}{copied?"복사 완료":"PowerShell 명령 복사"}
+      </button>
+    </div>
+    <p className="mt-4 text-sm leading-6">PowerShell에 붙여넣고 실행한 뒤 CXMS DB 비밀번호를 입력하세요. 자동으로 열리는 이 사이트에서 PC에 표시된 확인번호 6자리를 입력하면 저장됩니다.</p>
+  </details>;
+}
+
+export function Approve({id,version}:{id:string;version:string|null}) {
+  const [pin,setPin]=useState(""),[error,setError]=useState(""),[busy,submitting]=useState(false);
+  const [waiting,wait]=useState(false);
+  useEffect(()=>{
+    if(!waiting)return;
+    let active=true;
+    const tick=setInterval(async()=>{
+      try{
+        const res=await fetch("/api/import/cxms/approve",{cache:"no-store"});
+        if(!active||!res.ok)return;
+        const next=await res.json();
+        if(active&&next.version&&next.version!==version)window.location.replace("/dashboard/revenue");
+      }catch{ /* Retry briefly while the collector submits the report. */ }
+    },3000);
+    const stop=setTimeout(()=>{
+      wait(false);setError("저장 완료를 확인하지 못했습니다. PowerShell의 전송 결과와 확인번호를 확인하세요.");
+    },45000);
+    return ()=>{active=false;clearInterval(tick);clearTimeout(stop)};
+  },[waiting,version]);
+  return <main className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
+    <p className="text-sm font-semibold text-slate-500">Partner Connect · 매출분석</p>
+    <h1 className="my-3 text-2xl font-bold">CXMS 실적 저장 승인</h1>
+    <p className="mb-5 text-sm leading-6 text-slate-700">직접 실행한 PowerShell 창에서 확인번호를 확인하세요. 승인한 이번 조회 결과로 사내 매출분석 자료를 {version?"교체합니다.":"등록합니다."}</p>
+    {waiting?<div role="status" className="flex items-center gap-2 rounded-xl bg-slate-100 p-4 text-sm">
+      <RefreshCw size={16} className="animate-spin"/> 전송을 기다리는 중입니다. PowerShell 창을 열어 두세요.
+    </div>:<form onSubmit={async e=>{
+      e.preventDefault();if(busy||pin.length!==6)return;
+      submitting(true);setError("");
+      try{
+        const res=await fetch("/api/import/cxms/approve",{method:"POST",headers:{"Content-Type":"application/json","X-CXMS-Import":"1"},body:JSON.stringify({id,pin,version})});
+        const result=await res.json();
+        if(!res.ok||!result.ok){setError(result.message||"승인에 실패했습니다.");return;}
+        wait(true);
+      }catch{setError("접속 상태와 관리자 로그인을 확인하세요.");}
+      finally{submitting(false)}
+    }}>
+      <label htmlFor="cxms-code" className="text-sm font-semibold">전송 확인번호 6자리</label>
+      <input id="cxms-code" className="my-3 block w-full rounded-xl border p-3 text-center font-mono text-2xl tracking-[0.4em]" inputMode="numeric" autoComplete="off" maxLength={6} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,"").slice(0,6))} required/>
+      <button type="submit" disabled={busy||pin.length!==6} className="w-full rounded-xl bg-black p-3 font-bold text-white disabled:opacity-40">저장 승인</button>
+    </form>}
+    {error&&<p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+    <p className="mt-5 text-xs text-slate-500">DB 비밀번호는 이 화면에 입력하지 마세요.</p>
+    <a href="/dashboard/revenue" className="mt-4 block text-sm underline">매출분석으로 돌아가기</a>
+  </main>;
+}

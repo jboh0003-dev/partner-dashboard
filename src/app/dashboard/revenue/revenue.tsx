@@ -4,6 +4,7 @@ import Link from "next/link";
 import {Search} from "lucide-react";
 import {type Item,type Partner,norm,type Snapshot,compareDeals} from "./model";
 
+import {Setup} from "./pc-sync";
 import {ImportButton} from "./import-button";
 import {Comparison} from "./comparison";
 const box="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
@@ -23,12 +24,7 @@ export default function Revenue({admin,directory,snapshot,selected}:Props){
      <p className="mt-2 text-sm text-slate-300">영업기회 · 수주 · 결재완료 매출</p></div>
      {admin&&<ImportButton snapshot={null}/>}
    </section>
-   <section className={box}>
-    <h2 className="mb-3 text-lg font-bold">아직 저장된 CXMS 실적이 없습니다.</h2>
-    {admin?<><p className="leading-7">상단 <b>CXMS 저장</b>을 누른 뒤 파일 이름 칸에 아래 경로를 붙여넣고 <b>열기</b>를 누르세요.</p>
-    <code className="my-4 block break-all rounded-lg bg-slate-100 p-4 text-sm select-all">%USERPROFILE%\CXMS\CXMS_Local.json</code>
-    <p className="text-sm text-slate-600">선택 즉시 파트너 실적을 검증하고 사내 계정이 함께 보는 DB에 저장합니다. 저장 후에는 파일 없이 조회할 수 있습니다.</p></>:<p>관리자가 실적을 등록하면 여기에 표시됩니다.</p>}
-   </section>
+   {admin?<Setup open/>:<section className={box}>관리자가 실적을 등록하면 여기에 표시됩니다.</section>}
  </main>;
  return <SavedRevenue directory={directory} admin={admin} snapshot={snapshot} selected={selected}/>;
 }
@@ -89,8 +85,9 @@ function SavedRevenue({admin,directory,snapshot,selected}:Props & {snapshot:Snap
    <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold"><span className="h-2 w-2 rounded-full bg-emerald-300"/>DB 저장 완료</span>
    <span>수집 {stamp(report.time)}</span><span>저장 {stamp(snapshot.savedAt)}</span><span>{unit}</span>
  </div>
- {admin&&<p className="relative mt-3 text-xs text-slate-300">원본 인벤토리 {fmt(report.inventory)}건 · 수주 {fmt(report.orders)}건 · 매출 {fmt(report.sales)}건　|　CXMS 갱신에서 새 파일을 선택하면 저장된 자료를 교체합니다.</p>}
+ {admin&&<p className="relative mt-3 text-xs text-slate-300">원본 인벤토리 {fmt(report.inventory)}건 · 수주 {fmt(report.orders)}건 · 매출 {fmt(report.sales)}건</p>}
  </section>
+ {admin&&<Setup/>}
  {admin&&<details className="rounded-xl border bg-white px-4 py-3 text-sm">
  <summary className="cursor-pointer font-semibold">전체 자료 검증 · {report.checks.some(c=>c.missing)?"금액 누락 확인 필요":"집계액과 제외액의 합이 원본과 일치"} · 수주 {report.checks[0].excluded}건 / 결재완료 매출 {report.checks[1].excluded}건 제외</summary>
  <p className="my-3 text-xs text-slate-600">필터 적용 전 기준입니다. 매출 {report.sales}건 중 결재 전 {report.sales-report.checks[1].count}건은 대조 대상에서 뺐습니다. 업체 미일치, 중복, 연결 불가 등으로 제외한 내역은 별도 표시합니다.</p>

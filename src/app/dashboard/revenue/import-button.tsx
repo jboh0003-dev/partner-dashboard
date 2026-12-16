@@ -61,7 +61,7 @@ export function ImportButton({snapshot}:{snapshot:Snapshot|null}){
   return <div className="flex max-w-md flex-col items-start gap-2 sm:items-end">
     <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/40 bg-white px-4 py-2.5 text-sm font-bold text-slate-950 focus-within:ring-2">
       {step?<LoaderCircle className="animate-spin" size={16}/>:<FileUp size={16}/>}
-      {step||(snapshot?"CXMS 갱신":"CXMS 저장")}
+      {step||("파일로 저장")}
       <input type="file" disabled={!!step} className="sr-only" accept=".json,application/json" onChange={e=>{
         const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void upload(file);
       }}/>
