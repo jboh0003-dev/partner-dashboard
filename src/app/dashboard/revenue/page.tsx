@@ -25,5 +25,5 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
       amount:r.product_amount_million,cb:(r.product_contrabass||0)+(r.product_contrabass_hci||0)+(r.product_contrabass_legato||0),
       viola:r.product_viola||0,cmp:r.product_cmp||0,ref:r.project_code});
   }
-  return <Revenue key={params.partner||"all"} directory={directory} initial={rows} stamp={feed.snapshot?.snapshot_date||"자료 없음"} selected={params.partner||""}/>;
+  return <Revenue viewer={auth.user?.id??"dev"} key={params.partner||"all"} directory={directory} initial={rows} stamp={feed.snapshot?.snapshot_date||"자료 없음"} selected={params.partner||""}/>;
 }
