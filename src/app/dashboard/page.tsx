@@ -5,10 +5,7 @@ import { DashboardQuickActions } from "@/components/dashboard/dashboard-quick-ac
 import { ExecutiveKpiGrid } from "@/components/dashboard/executive-kpi-grid";
 import { PartnerCompositionSection } from "@/components/dashboard/partner-composition-section";
 import { PageHero } from "@/components/layout/page-hero";
-import { DashboardPipelineTrends } from "@/components/performance/dashboard-pipeline-trends";
-import { ExecutivePipelineSummarySection } from "@/components/performance/executive-performance-section";
 import { fetchDashboardRuntimeStats } from "@/lib/data/dashboard-runtime";
-import { fetchExecutivePerformanceStats } from "@/lib/data/partner-performance";
 
 /** Supabase may be temporarily restricted; never fetch live statistics at build time. */
 export const dynamic = "force-dynamic";
@@ -41,10 +38,7 @@ function DashboardHero() {
 }
 
 async function DashboardOverviewColumns() {
-  const [stats, performanceStats] = await Promise.all([
-    fetchDashboardRuntimeStats(),
-    fetchExecutivePerformanceStats()
-  ]);
+  const stats = await fetchDashboardRuntimeStats();
   const currentYear = new Date().getFullYear();
 
   return (
@@ -52,10 +46,6 @@ async function DashboardOverviewColumns() {
       <div className="min-w-0 space-y-4">
         <AnimatedSection delayMs={60}>
           <ExecutiveKpiGrid compact stats={stats} currentYear={currentYear} />
-        </AnimatedSection>
-
-        <AnimatedSection delayMs={110}>
-          <ExecutivePipelineSummarySection compact stats={performanceStats} />
         </AnimatedSection>
 
         <AnimatedSection delayMs={150}>
@@ -66,10 +56,6 @@ async function DashboardOverviewColumns() {
       <div className="min-w-0 space-y-4">
         <AnimatedSection delayMs={90}>
           <PartnerCompositionSection compact stats={stats} />
-        </AnimatedSection>
-
-        <AnimatedSection delayMs={140}>
-          <DashboardPipelineTrends stats={performanceStats} />
         </AnimatedSection>
       </div>
     </div>

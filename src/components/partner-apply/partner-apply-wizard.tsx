@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import {
   APPLICATION_WIZARD_STEPS,
   EMPTY_APPLICATION_FORM,
@@ -52,7 +51,6 @@ export function PartnerApplyWizard({ initialId, initialToken }: Props) {
   const [applicationId, setApplicationId] = useState<string | null>(initialId ?? null);
   const [token, setToken] = useState<string | null>(initialToken ?? null);
   const [applicationNumber, setApplicationNumber] = useState<string | null>(null);
-  const [lookupPassword, setLookupPassword] = useState<string | null>(null);
   const [status, setStatus] = useState<string>("draft");
   const [documents, setDocuments] = useState<DocMeta[]>([]);
   const [missing, setMissing] = useState<MissingField[]>([]);
@@ -128,38 +126,6 @@ export function PartnerApplyWizard({ initialId, initialToken }: Props) {
       scheduleAutosave(next);
       return next;
     });
-  }
-
-  async function startApplication() {
-    setError(null);
-    const res = await fetch("/api/public/partner-applications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        honeypot,
-        applicant_name: form.applicant.name,
-        applicant_email: form.applicant.email
-      })
-    });
-    const json = await res.json();
-    if (!json.ok) {
-      setError(json.message || "시작 실패");
-      return;
-    }
-    setApplicationId(json.application_id);
-    setToken(json.access_token);
-    setApplicationNumber(json.application_number);
-    setLookupPassword(json.lookup_password);
-    setStatus("draft");
-    window.history.replaceState(
-      null,
-      "",
-      `/partner-apply/${json.application_id}?token=${encodeURIComponent(json.access_token)}`
-    );
-    setStep("company");
-    setMessage(
-      `신청번호 ${json.application_number} / 조회 비밀번호 ${json.lookup_password} 를 보관해주세요.`
-    );
   }
 
   async function persist(nextForm: PartnerApplicationFormPayload, showMsg: boolean) {
@@ -299,11 +265,6 @@ export function PartnerApplyWizard({ initialId, initialToken }: Props) {
         <p className="mt-3 text-slate-600">
           신청번호: <strong>{applicationNumber}</strong>
         </p>
-        {lookupPassword ? (
-          <p className="mt-2 text-sm text-slate-600">
-            조회 비밀번호: <strong>{lookupPassword}</strong>
-          </p>
-        ) : null}
         <p className="mt-4 text-sm text-slate-500">
           검토 결과는 신청 담당자 연락처로 안내됩니다.
         </p>
@@ -318,9 +279,6 @@ export function PartnerApplyWizard({ initialId, initialToken }: Props) {
           >
             신청 상태 조회
           </button>
-          <Link href="/partner-apply" className="text-center text-xs text-slate-500 underline">
-            새 신청 작성
-          </Link>
         </div>
       </div>
     );
@@ -329,13 +287,13 @@ export function PartnerApplyWizard({ initialId, initialToken }: Props) {
   return (
     <div className="mx-auto max-w-4xl">
       <header className="mb-6">
-        <p className="text-sm font-medium text-slate-500">오케스트로 파트너 신청</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
-          오케스트로 파트너 신청
+          오케스트로 파트너 신청 조회
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          파트너십 신청서를 작성하고 제출하는 공개 페이지입니다. 로그인 없이 이용할 수 있습니다.
+          신규 접수가 종료되었습니다. 기존 신청 건은 조회하거나 이어서 작성할 수 있습니다.
         </p>
+        {applicationNumber && <>
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-200">
           <div className="h-full bg-slate-800 transition-all" style={{ width: `${progress}%` }} />
         </div>
@@ -354,6 +312,7 @@ export function PartnerApplyWizard({ initialId, initialToken }: Props) {
             </button>
           ))}
         </div>
+        </>}
         {applicationNumber ? (
           <p className="mt-3 text-sm text-slate-600">
             신청번호 {applicationNumber} · 상태 {STATUS_LABEL[status] || status}
@@ -382,57 +341,7 @@ export function PartnerApplyWizard({ initialId, initialToken }: Props) {
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         {step === "intro" ? (
           <div className="space-y-4">
-            <h2 className="text-xl font-semibold">신청 안내</h2>
-            <p className="text-sm leading-6 text-slate-600">
-              본 포털은 오케스트로 파트너십 신청을 위한 외부 입력 화면입니다. 필수 항목을 모두
-              입력한 뒤 제출해주세요. 작성 중 내용은 자동으로 임시저장됩니다.
-            </p>
-            <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
-              <li>사업자등록증 첨부는 필수입니다.</li>
-              <li>기술 전담인원·장비·기술인력 프로필은 선택 항목입니다.</li>
-              <li>기존 엑셀 신청서 업로드 방식은 관리자 대시보드에서 계속 사용할 수 있습니다.</li>
-            </ul>
-
-            {!applicationId ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-sm">
-                  신청자 성명
-                  <input
-                    className="mt-1 w-full rounded-lg border px-3 py-2"
-                    value={form.applicant.name}
-                    onChange={(e) =>
-                      updateForm((f) => ({
-                        ...f,
-                        applicant: { ...f.applicant, name: e.target.value }
-                      }))
-                    }
-                  />
-                </label>
-                <label className="text-sm">
-                  신청자 이메일
-                  <input
-                    className="mt-1 w-full rounded-lg border px-3 py-2"
-                    value={form.applicant.email}
-                    onChange={(e) =>
-                      updateForm((f) => ({
-                        ...f,
-                        applicant: { ...f.applicant, email: e.target.value }
-                      }))
-                    }
-                  />
-                </label>
-              </div>
-            ) : null}
-
-            {!applicationId ? (
-              <button
-                type="button"
-                onClick={() => void startApplication()}
-                className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white"
-              >
-                신청 시작
-              </button>
-            ) : (
+            {applicationNumber && editable && (
               <button
                 type="button"
                 onClick={() => setStep("company")}
@@ -442,7 +351,7 @@ export function PartnerApplyWizard({ initialId, initialToken }: Props) {
               </button>
             )}
 
-            <div className="border-t pt-4">
+            <div className="pt-1">
               <h3 className="font-medium">기존 신청 조회 / 이어쓰기</h3>
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 <input

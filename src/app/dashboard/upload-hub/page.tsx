@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileSpreadsheet, GraduationCap, TrendingUp, Upload } from "lucide-react";
+import { FileSpreadsheet, GraduationCap, Upload } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 
 const uploadMenus = [
@@ -8,12 +8,6 @@ const uploadMenus = [
     title: "파트너 데이터 업로드",
     description: "파트너 기본정보, 인력/담당자, 교육, 장비, 문서, 신청서 데이터를 한 곳에서 업로드합니다.",
     icon: Upload
-  },
-  {
-    href: "/dashboard/performance/upload",
-    title: "실적/파이프라인 업로드",
-    description: "파트너 실적 및 파이프라인 자료를 업로드합니다.",
-    icon: TrendingUp
   },
   {
     href: "/dashboard/trainings/tech-partner-upload",
@@ -31,7 +25,7 @@ export default function UploadHubPage() {
         description="업로드 업무를 한 곳에서 선택해 진행합니다."
       />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         {uploadMenus.map((menu) => {
           const Icon = menu.icon;
           return (

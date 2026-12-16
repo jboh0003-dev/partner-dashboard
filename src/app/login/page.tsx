@@ -111,15 +111,7 @@ function LoginForm() {
           ? "다른 사내 계정 세션이 감지되어 Work Hub 소유자 계정으로 다시 인증합니다."
           : "승인된 사내 계정으로 로그인하세요."}
       </p>
-      {!workHubSwitch ? (
-        <p className="mt-1 text-center text-xs text-slate-400">
-          외부 업체의 파트너 신청은{" "}
-          <a href="/partner-apply" className="text-okestro-700 underline">
-            로그인 없이
-          </a>{" "}
-          진행할 수 있습니다.
-        </p>
-      ) : (
+      {workHubSwitch && (
         <p className="mt-1 text-center text-xs text-slate-400">
           Work Hub 데이터는 소유자 계정에서만 열립니다.
         </p>

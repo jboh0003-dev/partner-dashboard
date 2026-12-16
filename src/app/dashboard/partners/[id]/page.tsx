@@ -1,7 +1,7 @@
 import { isVisibleDocument } from "@/lib/documents/duplicate-detection";
 import { getPartnerDocumentTabTypeLabel } from "@/lib/documents/partner-tab-display";
 import { ContractPdfDownload } from "@/components/partners/contract-pdf-download";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AnimatedSection } from "@/components/common/animated-section";
 import { PageHeader } from "@/components/layout/page-header";
 import { PartnerDetailTabs } from "@/components/partners/partner-detail-tabs";
@@ -21,6 +21,7 @@ export default async function PartnerDetailPage({
 }) {
   const { id } = await params;
   const { tab } = await searchParams;
+  if (tab === "performance") redirect(`/dashboard/revenue?partner=${encodeURIComponent(id)}`);
   const bundle = await fetchPartnerDetailBundle(id);
   const { isAdmin } = await getCachedViewerAuthContext();
 

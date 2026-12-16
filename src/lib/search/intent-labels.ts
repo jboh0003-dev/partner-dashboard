@@ -13,7 +13,7 @@ export const SEARCH_INTENT_LABEL: Record<SearchIntent, string> = {
   general_knowledge_lookup: "정책·가이드",
   training_gap_lookup: "교육 미수강 파트너",
   tech_partner_training_lookup: "기술파트너 교육 결과",
-  pipeline_lookup: "파트너 실적/파이프라인",
+  pipeline_lookup: "파트너 매출분석",
   partner_profile: "파트너 프로필",
   asset_lookup: "파트너 장비",
   document_lookup: "파트너 문서",

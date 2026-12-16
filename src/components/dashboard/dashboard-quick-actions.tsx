@@ -24,9 +24,9 @@ const ACTIONS = [
     iconClass: "bg-violet-50 text-violet-700 ring-violet-100"
   },
   {
-    href: "/dashboard/performance",
-    title: "파이프라인 상세",
-    description: "영업기회와 수주예상 상세 조회",
+    href: "/dashboard/revenue",
+    title: "매출분석",
+    description: "파트너별 영업기회·수주·매출 조회",
     icon: TrendingUp,
     iconClass: "bg-amber-50 text-amber-700 ring-amber-100"
   }

@@ -29,7 +29,6 @@ import {
   countVisibleTrainingItems
 } from "@/lib/documents/partner-tab-counts";
 import { PartnerPocsPanel } from "@/components/partners/partner-pocs-panel";
-import { PartnerPerformanceTab } from "@/components/partners/partner-performance-tab";
 import { formatAssetUpdatedAt } from "@/lib/assets/display";
 import { formatAssetNodeDisplayName } from "@/lib/assets/partner-detail-assets";
 import { pickPartnerAssetStatus } from "@/lib/assets/node-utils";
@@ -54,7 +53,6 @@ type TabKey =
   | "pocs"
   | "assets"
   | "documents"
-  | "performance"
   | "notes";
 
 type PartnerDetailTabsProps = {
@@ -72,7 +70,6 @@ const TAB_KEYS: TabKey[] = [
   "pocs",
   "assets",
   "documents",
-  "performance",
   "notes"
 ];
 
@@ -84,7 +81,6 @@ const TABS: Array<{ key: TabKey; label: string; icon: typeof Info }> = [
   { key: "pocs", label: "PoC 이력", icon: FlaskConical },
   { key: "assets", label: "장비/리소스", icon: MonitorUp },
   { key: "documents", label: "문서", icon: FileText },
-  { key: "performance", label: "실적/파이프라인", icon: TrendingUp },
   { key: "notes", label: "메모/히스토리", icon: StickyNote }
 ];
 
@@ -105,8 +101,7 @@ export function PartnerDetailTabs({
     events,
     pocs,
     assets,
-    documents,
-    performance
+    documents
   } = bundle;
   const [active, setActive] = useState<TabKey>(() => parseInitialTab(initialTab));
 
@@ -128,8 +123,6 @@ export function PartnerDetailTabs({
       pocs: pocs.length,
       assets: assets.length,
       documents: countVisiblePartnerDocuments(documents),
-      performance:
-        performance.all_opportunity_count + performance.win_forecast_count + performance.revenue_count,
       notes: notes.length
     }),
     [
@@ -141,9 +134,6 @@ export function PartnerDetailTabs({
       pocs.length,
       assets.length,
       documents,
-      performance.win_forecast_count,
-      performance.all_opportunity_count,
-      performance.revenue_count,
       notes.length
     ]
   );
@@ -177,6 +167,10 @@ export function PartnerDetailTabs({
             </button>
           );
         })}
+        <Link className="ui-tab" href={`/dashboard/revenue?partner=${partner.id}`}>
+          <TrendingUp size={16} className="text-slate-400" />
+          매출분석
+        </Link>
       </div>
 
       <div key={active} className="ui-tab-panel-enter p-6">
@@ -202,10 +196,6 @@ export function PartnerDetailTabs({
         {active === "documents" ? (
           <PartnerDocumentsTab partnerId={partner.id} documents={documents} isAdmin={isAdmin} />
         ) : null}
-        {active === "performance" ? <>
-          <Link className="my-3 inline-flex rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white" href={`/dashboard/revenue?partner=${partner.id}`}>매출분석 · 사업 이력</Link>
-          <PartnerPerformanceTab performance={performance} />
-        </> : null}
         {active === "notes" ? (
           <NotesTab
             partnerId={partner.id}

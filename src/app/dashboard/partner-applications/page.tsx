@@ -1,8 +1,5 @@
-import Link from "next/link";
-import { ExternalLink, Plus } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ApplicationAdminTable } from "@/components/partner-applications/application-admin-table";
-import { CopyApplyLinkButton } from "@/components/partner-applications/copy-apply-link-button";
 import { latestPreReviewFromEvents, type PreReviewResult } from "@/lib/partner-applications/pre-review";
 import { DB_STATUS_FILTER_LABEL } from "@/lib/partner-applications/status-display";
 import type { ApplicationStatus } from "@/lib/partner-applications/types";
@@ -79,21 +76,8 @@ export default async function PartnerApplicationsAdminPage({
         <div>
           <h1 className="ui-page-title">파트너 신청 관리</h1>
           <p className="ui-page-desc">
-            제출·작성 중 신청서를 검토하고, 테스트 찌꺼기는 관리자가 직접 삭제할 수 있습니다. 승인으로 만든 파트너 DB는 신청서 삭제와 분리됩니다.
+            기존 신청서의 진행 상태와 제출 내용을 확인합니다.
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <CopyApplyLinkButton />
-          <Link
-            href="/partner-apply"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-          >
-            <Plus size={16} />
-            신규 파트너 신청
-            <ExternalLink size={14} />
-          </Link>
         </div>
       </div>
 

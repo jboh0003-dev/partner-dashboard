@@ -1,8 +1,8 @@
 import { PartnerApplyWizard } from "@/components/partner-apply/partner-apply-wizard";
 
 export const metadata = {
-  title: "오케스트로 파트너 신청",
-  description: "파트너 신청 포털"
+  title: "오케스트로 파트너 신청 조회",
+  description: "기존 파트너 신청서 조회"
 };
 
 export default function PartnerApplyPage() {

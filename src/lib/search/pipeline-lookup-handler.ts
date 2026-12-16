@@ -44,8 +44,7 @@ export async function handlePipelineLookup(
       answer: "현재 등록된 데이터에서 확인되지 않습니다.",
       empty: true,
       menuLinks: [
-        { label: "실적/파이프라인", href: "/dashboard/performance" },
-        { label: "실적/파이프라인 업로드", href: "/dashboard/performance/upload" }
+        { label: "매출분석", href: "/dashboard/revenue" },
       ]
     });
   }
@@ -91,10 +90,10 @@ export async function handlePipelineLookup(
       answer,
       matchStrategy: "exact",
       partnerId,
-      matchedPartner: { id: partnerId, name: partnerName, href: `/dashboard/partners/${partnerId}?tab=performance` },
+      matchedPartner: { id: partnerId, name: partnerName, href: `/dashboard/revenue?partner=${partnerId}` },
       menuLinks: [
-        { label: `${partnerName} 상세`, href: `/dashboard/partners/${partnerId}?tab=performance` },
-        { label: "실적/파이프라인", href: "/dashboard/performance" }
+        { label: `${partnerName} 상세`, href: `/dashboard/revenue?partner=${partnerId}` },
+        { label: "매출분석", href: "/dashboard/revenue" }
       ],
       summaryCards: [
         { label: "전체 영업기회", value: formatCount(bundle.all_opportunity_count) },
@@ -119,7 +118,7 @@ export async function handlePipelineLookup(
           : "현재 등록된 데이터에서 확인되지 않습니다.",
       empty: lines.length === 0,
       sources: [{ type: "partner_knowledge", label: "파트너 매출 DB" }],
-      menuLinks: [{ label: "실적/파이프라인", href: "/dashboard/performance" }]
+      menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }]
     });
   }
 
@@ -135,7 +134,7 @@ export async function handlePipelineLookup(
       intent: "pipeline_lookup",
       answer: `수주 예상 프로젝트 상위 파트너 (${latest.snapshot_date} 기준)\n${lines.join("\n") || "현재 등록된 데이터에서 확인되지 않습니다."}`,
       empty: lines.length === 0,
-      menuLinks: [{ label: "실적/파이프라인", href: "/dashboard/performance" }]
+      menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }]
     });
   }
 
@@ -150,7 +149,7 @@ export async function handlePipelineLookup(
     return pipelineResult({
       intent: "pipeline_lookup",
       answer: `파트너 전체 영업기회 상위 (${latest.snapshot_date} 기준)\n${lines.join("\n")}`,
-      menuLinks: [{ label: "실적/파이프라인", href: "/dashboard/performance" }]
+      menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }]
     });
   }
 
@@ -168,7 +167,7 @@ export async function handlePipelineLookup(
   return pipelineResult({
     intent: "pipeline_lookup",
     answer,
-    menuLinks: [{ label: "실적/파이프라인", href: "/dashboard/performance" }],
+    menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }],
     summaryCards: [
       { label: "파트너 전체 영업기회", value: formatCount(stats.all_opportunity_count) },
       { label: "수주 예상", value: formatCount(stats.expected_win_count) }

@@ -545,7 +545,7 @@ export function buildFollowUpQuery(
     training_lookup: "교육 참석 현황",
     training_gap_lookup: "교육 미수강 파트너",
     tech_partner_training_lookup: "기술파트너 교육 결과",
-    pipeline_lookup: "파트너 실적/파이프라인",
+    pipeline_lookup: "파트너 매출분석",
     asset_partner_list: "장비 보유 파트너",
     missing_document_lookup: "계약서 미등록 파트너",
     partner_profile: "기본 정보",

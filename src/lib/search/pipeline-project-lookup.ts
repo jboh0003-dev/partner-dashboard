@@ -22,7 +22,7 @@ export async function lookupOpportunityByProjectCode(projectCode: string): Promi
       items: [],
       sources: [{ type: "partner_knowledge", label: "파트너 파이프라인 DB" }],
       matchStrategy: "none",
-      menuLinks: [{ label: "실적/파이프라인", href: "/dashboard/performance" }]
+      menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }]
     };
   }
 
@@ -47,7 +47,7 @@ export async function lookupOpportunityByProjectCode(projectCode: string): Promi
       items: [],
       sources: [{ type: "partner_knowledge", label: "파트너 파이프라인 DB" }],
       matchStrategy: "none",
-      menuLinks: [{ label: "실적/파이프라인", href: "/dashboard/performance" }]
+      menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }]
     };
   }
 
@@ -66,7 +66,7 @@ export async function lookupOpportunityByProjectCode(projectCode: string): Promi
     intent: "pipeline_lookup",
     empty: false,
     matchedPartner: partnerId
-      ? { id: partnerId, name: partnerName, href: `/dashboard/partners/${partnerId}?tab=performance` }
+      ? { id: partnerId, name: partnerName, href: `/dashboard/revenue?partner=${partnerId}` }
       : null,
     partners: partnerId
       ? [{ id: partnerId, name: partnerName, href: `/dashboard/partners/${partnerId}` }]
@@ -77,11 +77,11 @@ export async function lookupOpportunityByProjectCode(projectCode: string): Promi
         id: String(row.project_code),
         title: String(row.project_name ?? row.project_code),
         subtitle: `${partnerName} · ${String(row.win_probability_label ?? "-")}`,
-        href: partnerId ? `/dashboard/partners/${partnerId}?tab=performance` : "/dashboard/performance"
+        href: partnerId ? `/dashboard/revenue?partner=${partnerId}` : "/dashboard/revenue"
       }
     ],
     sources: [{ type: "partner_knowledge", label: "파트너 파이프라인 DB" }],
     matchStrategy: "exact",
-    menuLinks: [{ label: "실적/파이프라인", href: "/dashboard/performance" }]
+    menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }]
   };
 }
