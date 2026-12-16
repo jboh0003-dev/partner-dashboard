@@ -5,11 +5,19 @@ export type Mode="솔루션"|"유지보수"|"전체 매출";
 export const modes:Mode[]=["솔루션","유지보수","전체 매출"];
 export function products(p:Project){
  const r=p.inventory;
- const names=r?.products??[r?.cb?"CONTRABASS":"",r?.viola?"VIOLA":"",r?.cmp?"CMP":""].filter(Boolean);
+ const names=r?.products??p.sales.find(x=>x.products)?.products??[r?.cb?"CONTRABASS":"",r?.viola?"VIOLA":"",r?.cmp?"CMP":""].filter(Boolean);
  return names.length?names.join(" + "):"제품 미확인";
 }
 export function salesRef(s:Item){
- return s.ref.split(" · ").slice(1).join(" · ")||"—";
+ return s.saleRef||s.ref.split(" · ").slice(1).join(" · ")||"—";
+}
+export function missing(p:Project,s:Item){
+ const order=!!s.order&&p.orders.some(o=>o.order===s.order);
+ return p.inventory?(order?"":"수주 미연결"):(order?"인벤토리 미연결":"모두 미연결");
+}
+export function matches(scope:string,reason:string){
+ return scope==="미연결"?!!reason:scope==="연결 완료"?!reason:
+  scope==="수주 미연결"||scope==="인벤토리 미연결"?reason===scope||reason==="모두 미연결":true;
 }
 export type Line={item:Item;value:number|null};
 export type SaleGroup={p:Project;lines:Line[];value:number|null;label:string;latest:string};
@@ -21,13 +29,13 @@ export function analyze(projects:Project[],names:Map<string,string>,partner:stri
  const q=norm(term);
  let unknown=0;
  for(const p of projects){
-   if(!names.has(p.id)||(partner&&p.id!==partner)||(scope==="등록 사업"&&!p.inventory)||(scope==="미연결 사업"&&p.inventory))continue;
+   if(partner&&p.id!==partner)continue;
    const label=products(p);
-   if(q&&![names.get(p.id)!,p.name,p.client,p.code,mode==="솔루션"?label:"",...p.sales.map(s=>s.buyer||"")].some(x=>norm(x).includes(q)))continue;
+   if(q&&![names.get(p.id)||"기존 파트너",p.name,p.client,p.code,mode==="솔루션"?label:"",...p.sales.flatMap(s=>[s.buyer||"",salesRef(s)])].some(x=>norm(x).includes(q)))continue;
    const lines:Line[]=[];
    let possible=false;
    for(const item of p.sales){
-     if(item.stage!=="결재완료"||(year&&item.year!==year))continue;
+     if(item.stage!=="결재완료"||(year&&year!=="전체"&&item.year!==year)||!matches(scope,missing(p,item)))continue;
      if(mode==="유지보수"&&!hasBreakdown(item)){
        unknown++;
        if(/유지\s*(보수|관리)|(?:^|[^A-Z])M[ ./_-]?A(?:[^A-Z]|$)|maintenance/i.test(p.name))possible=true;

@@ -27,7 +27,7 @@ export function projectExport(raw:string) {
     const rows=data[table];
     if (!Array.isArray(rows) || !rows.length) throw Error(titles[table]+" 내역이 없습니다. 전체 추출 파일을 선택하세요.");
     return rows.map((row,i)=>{
-      if (!row || typeof row!=="object" || required[table].some(k=>!(k in row))) {
+      if (!row || typeof row!=="object" || required[table].some(k=>!(k in row)&&!(table==="sales"&&["prjct_cd","btndr_cd"].includes(k)))) {
         throw Error(titles[table]+" "+(i+1)+"행에 필수 항목이 없습니다.");
       }
       const out:Record<string,Value>={};

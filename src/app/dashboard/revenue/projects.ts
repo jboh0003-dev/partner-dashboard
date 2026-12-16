@@ -34,7 +34,7 @@ function classify(p:Project){
 }
 
 // Start with every registered inventory project, including ones with no order.
-// Each order is linked once, and each approved installment follows that exact order.
+// Sales may exist independently of an inventory entry or order. Keep the assigned partner.
 export function buildProjects(rows:Item[]){
   const inventory=new Map<string,Project>(),projects=new Map<string,Project>(),orders=new Map<string,Project>();
   function add(row:Item){
@@ -52,8 +52,10 @@ export function buildProjects(rows:Item[]){
     const p=inventory.get(r.code)??projects.get(JSON.stringify([r.id,r.code]))??add(r);
     p.orders.push({...r,id:p.id});orders.set(orderKey(r),p);
   }
-  for(const r of rows)if(r.type==="매출"&&r.order){
-    const p=orders.get(orderKey(r));if(p)p.sales.push({...r,id:p.id});
+  for(const r of rows)if(r.type==="매출"&&r.stage==="결재완료"){
+    const match=r.order?orders.get(orderKey(r)):undefined;
+    const p=match?.id===r.id?match:projects.get(JSON.stringify([r.id,r.code]))??add(r);
+    p.sales.push(r);
   }
   const output=Array.from(projects.values());
   for(const p of output)classify(p);

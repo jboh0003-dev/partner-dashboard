@@ -5,7 +5,12 @@ const productLabels:Record<string,string>={
  p_concerto:"CONCERTO",p_reverse:"REVERSE",p_ppp:"PPP",p_etc:"기타 제품"
 };
 export type RecordDetail={owner?:string;team?:string;contract?:string;signed?:string;start?:string;end?:string;title?:string;body?:string;state?:string};
-export type Item={detail?:RecordDetail;products?:string[];buyer?:string;maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
+export type ReviewSale={
+  date:string;year:string;code:string;name:string;buyer:string;ref:string;
+  reason:string;amount:number|null;product:number|null;maintenance:number|null;
+  hasInventory:boolean;hasOrder:boolean;
+};
+export type Item={saleRef?:string;detail?:RecordDetail;products?:string[];buyer?:string;maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
 export const norm=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/\s/g,"").replace(/^(주식회사|\(주\))|(?:주식회사|\(주\))$/g,"");
 export function yearOf(v:unknown){
  const y=String(v??"").match(/^(?:FY)?(20\d\d|\d\d)(?:\D|$)/i)?.[1];
@@ -49,6 +54,15 @@ export function parseCXMS(raw:string, directory:Partner[]){
    ...("g_mnt" in r?{maintenance:amount(r.g_mnt),goods:amount(r.g_items),service:amount(r.g_svc)}:{}),
    businessType:str(r.product_ctrct_ty),status:str(r.rcvord_sttus),name:str(r.prjct_nm),client:str(r.client_nm),year:yearOf(r.ex_order_year),date:str(r.ex_order_qu),type:"영업기회",stage:str(r.rcvord_rpblty)||str(r.rcvord_sttus),amount:vals.length?vals.reduce((a,b)=>a+b,0):null,cb:amount(r.p_cbiaas)||0,viola:amount(r.p_viola)||0,cmp:amount(r.p_cmp)||0});
  }
+ const review:ReviewSale[]=[];
+ const orderRefs=new Set(d.btndr.filter(o=>str(o.prjct_cd)&&str(o.btndr_cd)).map(o=>JSON.stringify([str(o.prjct_cd),str(o.btndr_cd)])));
+ const saleRef=(r:RecordRow)=>[str(r.sls_cd),str(r.btndr_sls_rnd)].filter(Boolean).join(" / ");
+ function hold(r:RecordRow,reason:string){
+   const code=str(r.prjct_cd),p=projects.get(code);
+   review.push({date:str(r.sls_dt),year:yearOf(r.sls_dt),code,name:str(p?.prjct_nm),buyer:str(r.client_nm),
+     ref:saleRef(r),reason,amount:amount(r.amt_total),product:amount(r.amt_prd),maintenance:amount(r.amt_mnt),
+     hasInventory:!!p,hasOrder:orderRefs.has(JSON.stringify([code,str(r.btndr_cd)]))});
+ }
  const buyers=new Map<string,Set<string>>();
  for(const s of d.sales){
   const id=resolve(s.client_nm);
@@ -61,39 +75,42 @@ export function parseCXMS(raw:string, directory:Partner[]){
  for(const sales of [false,true]){
   const group=new Map<string,RecordRow[]>();
   for(const r of sales?d.sales:d.btndr){
+   if(sales&&str(r.issue_stts)!=="결재완료"){skipped.pending++;continue}
    const key=[str(r.prjct_cd),str(r.btndr_cd)];
    if(sales)key.push(str(r.sls_cd),str(r.btndr_sls_rnd)||"0");
-   if(key.some(k=>!k)){skipped.invalid++;continue}
+   // A missing order reference is allowed for sales. Never coalesce missing sale or project codes.
+   if(!key[0]||!(sales?key[2]:key[1])){skipped.invalid++;if(sales)hold(r,"식별 코드 누락");continue}
    const k=JSON.stringify(key);
    const arr=group.get(k)||[];arr.push(r);group.set(k,arr);
   }
   for(const a of group.values()){
-   if(a.length!==1){skipped.invalid+=a.length;continue}
+   if(a.length!==1){skipped.invalid+=a.length;if(sales)a.forEach(row=>hold(row,"매출 코드 중복"));continue}
    const r=a[0],code=str(r.prjct_cd),p=projects.get(code);
-   if(sales&&str(r.issue_stts)!=="결재완료"){skipped.pending++;continue}
    const order=str(r.btndr_cd),key=JSON.stringify([code,order]);
    const direct=resolve(r.client_nm);
    const inventoryPartner=resolve(p?.ctrct_cmpny_nm);
-   const attached=sales?orders.get(key):inventoryPartner;
-   if(sales&&!attached){skipped.unmatched++;continue}
-   if(sales&&!inventoryPartner&&direct&&direct!==attached){skipped.conflict++;continue}
+   const attached=orders.get(key);
+   if(sales&&!inventoryPartner&&direct&&attached&&direct!==attached){
+     skipped.conflict++;hold(r,"파트너 불일치");continue
+   }
    const buyer=buyers.get(key);
-   const id=sales?attached:attached||direct||(buyer?.size===1?[...buyer][0]:undefined);
-   if(!id){skipped.unmatched++;continue}
+   const id=sales?(inventoryPartner||attached||direct):(inventoryPartner||direct||(buyer?.size===1?[...buyer][0]:undefined));
+   if(!id){skipped.unmatched++;if(sales)hold(r,"파트너 미확인");continue}
    accepted.add(r);
    if(!sales)orders.set(key,id);
    const date=str(sales?r.sls_dt:r.btndr_dt);
    const detail:RecordDetail={contract:str(r.btndr_ctrct_nm),signed:str(r.ctrct_dt),start:str(r.ctrct_sdt),end:str(r.ctrct_edt),
      title:str(r.cnsl_ttl_nm),body:str(r.cnsl_cn),state:str(r.cnsl_stts)};
    rows.push({id,order,code,
-    ...(sales?{buyer:str(r.client_nm)}:Object.values(detail).some(Boolean)?{detail}:{}),
+    ...(sales?{buyer:str(r.client_nm),saleRef:saleRef(r),
+      ...(p&&!inventoryPartner?{products:Object.keys(productLabels).filter(k=>amount(p[k])).map(k=>productLabels[k])}:{})}:Object.values(detail).some(Boolean)?{detail}:{}),
     ...("amt_mnt" in r?{maintenance:amount(r.amt_mnt),goods:amount(r.amt_gds),service:amount(r.amt_svc)}:{}),
     businessType:str(r.inventory_type),name:str(p?.prjct_nm),client:str(p?.client_nm)||str(r.client_nm),year:yearOf(date),date,type:sales?"매출":"수주",
     stage:sales?"결재완료":"수주 등록",amount:amount(r.amt_total),product:amount(r.amt_prd),ref:[str(r.btndr_cd),sales?[str(r.sls_cd),str(r.btndr_sls_rnd)].filter(Boolean).join(" / "):""].filter(Boolean).join(" · "),cb:0,viola:0,cmp:0});
   }
  }
  if(!rows.length)throw Error("매칭된 파트너가 없습니다.");
- const deals=compareDeals(rows,new Map(directory.map(p=>[p.id,p.name])),"","전체","");
+
  function audit(type:string,source:RecordRow[],displayed:Item[]){
   const included=source.filter(r=>accepted.has(r));
   const excluded=source.filter(r=>!accepted.has(r));
@@ -110,32 +127,14 @@ export function parseCXMS(raw:string, directory:Partner[]){
    outside:excluded.some(r=>amount(r.amt_total)===null)?null:outside};
  }
  const approved=d.sales.filter(s=>str(s.issue_stts)==="결재완료");
- const checks=[audit("수주",d.btndr,deals.flatMap(d=>d.orders)),audit("결재완료 매출",approved,deals.flatMap(d=>d.sales))];
- return {rows,skipped,time:d.time,inventory:d.invt.length,orders:d.btndr.length,sales:d.sales.length,checks};
+ const checks=[audit("수주",d.btndr,rows.filter(r=>r.type==="수주")),audit("결재완료 매출",approved,rows.filter(r=>r.type==="매출"))];
+ if(review.length!==checks[1].excluded||Math.abs(review.reduce((n,r)=>n+(r.amount??0),0)-approved.filter(r=>!accepted.has(r)).reduce((n,r)=>n+(amount(r.amt_total)??0),0))>0.0001)
+   throw Error("매출 원장과 확인 대상이 일치하지 않습니다.");
+ return {rows,review:review as ReviewSale[]|undefined,skipped,time:d.time,inventory:d.invt.length,orders:d.btndr.length,sales:d.sales.length,checks};
 }
 
 export function sumAmounts(items:Item[]){
  return items.some(i=>i.amount!=null)?items.reduce((n,i)=>n+i.amount!,0):null;
-}
-
-export function compareDeals(rows:Item[],byId:Map<string,string>,partner:string,year:string,term:string){
- const deals=new Map<string,{id:string;code:string;name:string;client:string;orders:Item[];sales:Item[];stage:string}>();
- const stages=new Map(rows.filter(r=>r.type==="영업기회").map(r=>[JSON.stringify([r.id,r.code]),r.stage]));
- for(const r of rows){
-  if(!r.order||!byId.has(r.id)||(partner&&partner!==r.id))continue;
-  const key=JSON.stringify([r.id,r.code,r.order]);
-  const deal=deals.get(key)??{id:r.id,code:r.code,name:r.name,client:r.client,orders:[] as Item[],sales:[] as Item[],stage:stages.get(JSON.stringify([r.id,r.code]))||"—"};
-  if(r.type==="수주")deal.orders.push(r);
-  if(r.type==="매출")deal.sales.push(r);
-  deals.set(key,deal);
- }
- return [...deals.values()].filter(d=>d.orders.length===1&&
-   [byId.get(d.id)||"",d.code,d.name,d.client,...d.orders.concat(d.sales).map(r=>r.ref)].some(v=>norm(v).includes(norm(term))))
- .map(d=>{
-  const orders=d.orders.filter(r=>year==="전체"||year===r.year);
-  const sales=d.sales.filter(r=>year==="전체"||year===r.year);
-  return {...d,orders,sales,order:d.orders[0],booked:sumAmounts(orders),realized:sumAmounts(sales)};
- }).filter(d=>d.orders.length||d.sales.length).sort((a,b)=>(b.realized??-Infinity)-(a.realized??-Infinity)||b.order.date.localeCompare(a.order.date));
 }
 
 export type Snapshot = {

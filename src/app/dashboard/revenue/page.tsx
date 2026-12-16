@@ -11,7 +11,7 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
   if (!canViewRevenue(auth)) redirect("/dashboard");
   const params=await searchParams;
   try {
-    const [directory,snapshot]=await Promise.all([partnerDirectory(),currentReport()]);
+    const [directory,snapshot]=await Promise.all([partnerDirectory(),currentReport(auth.role==="admin"?auth.user?.id:undefined)]);
     if(typeof params.cxmsPc==="string" && /^[0-9a-f]{64}$/.test(params.cxmsPc)){
       return auth.isAdmin
         ? <Approve id={params.cxmsPc} version={snapshot?.version??null}/>

@@ -30,8 +30,8 @@ export async function publishReport(input:Buffer,compressed:boolean,adminId:stri
     } catch(e) {
       return fail(422,e instanceof Error && !(e instanceof TypeError)?e.message:"CXMS 추출 형식을 확인하세요.");
     }
-    if(report.checks.some(c=>!c.included || c.inside===null && c.missing===c.count)) {
-      return fail(422,"파트너 수주 또는 결재완료 매출이 비어 있습니다. 기존 자료는 유지했습니다.");
+    if(!report.checks[1].count||report.checks[1].missing===report.checks[1].count) {
+      return fail(422,"결재완료 매출 금액이 비어 있습니다. 기존 자료는 유지했습니다.");
     }
     const db=createAdminClient();
     const {data:version,error}=await db.rpc("publish_partner_cxms",{
@@ -43,7 +43,7 @@ export async function publishReport(input:Buffer,compressed:boolean,adminId:stri
       if(error.message.includes("CXMS_ADMIN_ONLY"))return fail(403,"관리자 계정만 저장할 수 있습니다.");
       return fail(503,"DB 저장 결과를 확인하지 못했습니다. 새로고침해 수집 시각을 확인하세요.");
     }
-    const saved=await currentReport();
+    const saved=await currentReport(adminId);
     if(!saved || saved.version!==version || !isDeepStrictEqual(saved.report,JSON.parse(JSON.stringify(report)))) {
       return fail(409,"저장 후 읽은 자료가 일치하지 않습니다. 새로고침해 수집 시각을 확인하세요.");
     }

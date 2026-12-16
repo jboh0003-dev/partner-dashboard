@@ -50,7 +50,7 @@ function Detail({project:p,admin,version}:{project:Project;admin:boolean;version
       {inv.businessType&&" · "+inv.businessType}</p>}
     {!p.orders.length&&!p.sales.length&&<p className={hint}>연결된 수주가 없습니다. 확도 100%인 사업도 수주 코드가 있어야 실수주로 집계됩니다.</p>}
     {p.sales.filter(s=>!p.orders.some(o=>o.order===s.order)).map(s=><div key={s.ref} className="flex justify-between py-2">
-      <span>{s.date} · {s.ref} · 다른 연도 수주</span><b>매출 {fmt(s.amount)}</b>
+      <span>{s.date} · {s.ref} · 수주 미연결 또는 기간 외</span><b>매출 {fmt(s.amount)}</b>
     </div>)}
     {p.orders.map(order=>{
       const sales=p.sales.filter(s=>s.order===order.order);
@@ -81,7 +81,7 @@ export function Comparison({admin,version,projects,names,select,partner}:{admin:
  const summary=[...groups].map(([id,a])=>({id,...summarize(a)}))
    .sort((a,b)=>(b.realized??-Infinity)-(a.realized??-Infinity)||b.linked-a.linked);
  const filters=["전체","수주 연결","수주 미연결","수주액 미입력","매출 발생"];
- const list=projects.filter(p=>filter==="수주 연결"?p.orders.length>0:filter==="수주 미연결"?!p.orders.length&&!p.sales.length:
+ const list=projects.filter(p=>filter==="수주 연결"?p.orders.length>0:filter==="수주 미연결"?!p.orders.length:
    filter==="수주액 미입력"?p.orders.some(o=>o.amount==null):filter==="매출 발생"?p.sales.length>0:true)
    .sort((a,b)=>(sumAmounts(b.sales)??-Infinity)-(sumAmounts(a.sales)??-Infinity)||b.orders.length-a.orders.length||
      (b.inventory?.amount??0)-(a.inventory?.amount??0));
@@ -118,7 +118,7 @@ export function Comparison({admin,version,projects,names,select,partner}:{admin:
           {selected?<ChevronDown className="shrink-0" size={16}/>:<ChevronRight className="shrink-0" size={16}/>}
           <span className="break-words">{p.name||p.code}<small className={small}>{p.category} · {names.get(p.id)} · {p.code}</small></span>
          </span>
-         <span>{accuracy(p)}</span><span>{fmt(p.inventory?.amount)}</span><span>{p.orders.length||(p.sales.length?"기간 외":"미연결")}</span>
+         <span>{accuracy(p)}</span><span>{fmt(p.inventory?.amount)}</span><span>{p.orders.length||"미연결"}</span>
          <span>{moneyCell(p.orders)}</span><b>{moneyCell(p.sales)}</b>
         </button>
         {selected&&<Detail project={p} admin={admin} version={version}/>}

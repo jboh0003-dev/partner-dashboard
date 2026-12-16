@@ -9,7 +9,7 @@ export function Setup({open=false}:{open?:boolean}) {
   const command=baseCommand+(details?" --details":"");
   return <details open={open} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
     <summary className="cursor-pointer text-base font-bold">회사 PC에서 CXMS 갱신</summary>
-    <p className="mt-3 text-sm text-slate-600">목동 VPN에 접속한 뒤 실행하세요. 매번 최신 영업 자료를 다시 조회합니다.</p>
+    <p className="mt-3 text-sm text-slate-600">목동 VPN에 접속한 뒤 실행하세요. 기존 v3가 있으면 다시 내려받을 필요가 없습니다. 파트너 집계 외 결재완료 매출도 원장에 저장되며, 갱신을 승인한 관리자만 해당 행을 볼 수 있습니다.</p>
     <div className="my-4 flex flex-wrap items-center gap-3">
       <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white" href="/api/import/cxms/desktop" download="CXMS_Sync_v3.py">
         <Download size={16}/> 갱신 프로그램 v3 받기
@@ -52,7 +52,7 @@ export function Approve({id,version}:{id:string;version:string|null}) {
   return <main className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
     <p className="text-sm font-semibold text-slate-500">Partner Connect · 매출분석</p>
     <h1 className="my-3 text-2xl font-bold">CXMS 실적 저장 승인</h1>
-    <p className="mb-5 text-sm leading-6 text-slate-700">직접 실행한 PowerShell 창에서 상세 기록 포함 여부와 확인번호를 확인하세요. 승인한 이번 조회 결과로 사내 매출분석 자료를 {version?"교체합니다.":"등록합니다."}</p>
+    <p className="mb-5 text-sm leading-6 text-slate-700">PowerShell에서 상세 기록 포함 여부와 확인번호를 확인하세요. 파트너 집계 외 결재완료 매출은 승인한 관리자 전용으로 저장됩니다. 승인한 이번 조회 결과로 사내 매출분석 자료를 {version?"교체합니다.":"등록합니다."}</p>
     {waiting?<div role="status" className="flex items-center gap-2 rounded-xl bg-slate-100 p-4 text-sm">
       <RefreshCw size={16} className="animate-spin"/> 전송을 기다리는 중입니다. PowerShell 창을 열어 두세요.
     </div>:<form onSubmit={async e=>{
