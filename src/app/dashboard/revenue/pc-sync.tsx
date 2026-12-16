@@ -2,18 +2,23 @@
 import {useEffect,useState} from "react";
 import {Check,Copy,Download,RefreshCw} from "lucide-react";
 
-const command='python "$env:USERPROFILE\\Downloads\\CXMS_Sync_v2.py"';
+const baseCommand='python "$env:USERPROFILE\\Downloads\\CXMS_Sync_v3.py"';
 export function Setup({open=false}:{open?:boolean}) {
   const [copied,mark]=useState(false);
+  const [details,include]=useState(false);
+  const command=baseCommand+(details?" --details":"");
   return <details open={open} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
     <summary className="cursor-pointer text-base font-bold">회사 PC에서 CXMS 갱신</summary>
-    <p className="mt-3 text-sm text-slate-600">목동 VPN에 접속한 뒤 실행하세요. 매번 최신 인벤토리·수주·매출을 다시 조회합니다.</p>
+    <p className="mt-3 text-sm text-slate-600">목동 VPN에 접속한 뒤 실행하세요. 매번 최신 영업 자료를 다시 조회합니다.</p>
     <div className="my-4 flex flex-wrap items-center gap-3">
-      <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white" href="/api/import/cxms/desktop" download="CXMS_Sync_v2.py">
-        <Download size={16}/> 갱신 프로그램 v2 받기
+      <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white" href="/api/import/cxms/desktop" download="CXMS_Sync_v3.py">
+        <Download size={16}/> 갱신 프로그램 v3 받기
       </a>
-      <span className="text-sm text-slate-500">유지보수 금액과 계약 유형이 추가된 v2를 다운로드 폴더에 한 번 저장하세요.</span>
+      <span className="text-sm text-slate-500">유지보수 매출과 등록 제품을 갱신하려면 v3를 다운로드 폴더에 한 번 저장하세요.</span>
     </div>
+    <label className="mb-3 block cursor-pointer text-sm"><input type="checkbox" checked={details} onChange={e=>{include(e.target.checked);mark(false)}}/> 프로젝트 상세 포함
+      <span className="mt-1 block text-xs leading-5 text-slate-600">영업 담당·부서, 계약명·기간, CXMS 기록 제목·본문·상태를 함께 전송합니다. 저장을 승인한 관리자만 상세 기록을 볼 수 있습니다. 미선택 시 기존 상세도 다음 갱신에서 제외됩니다.</span>
+    </label>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-100 p-3">
       <code className="select-all break-all text-sm">{command}</code>
       <button className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm font-semibold"
@@ -47,7 +52,7 @@ export function Approve({id,version}:{id:string;version:string|null}) {
   return <main className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
     <p className="text-sm font-semibold text-slate-500">Partner Connect · 매출분석</p>
     <h1 className="my-3 text-2xl font-bold">CXMS 실적 저장 승인</h1>
-    <p className="mb-5 text-sm leading-6 text-slate-700">직접 실행한 PowerShell 창에서 확인번호를 확인하세요. 승인한 이번 조회 결과로 사내 매출분석 자료를 {version?"교체합니다.":"등록합니다."}</p>
+    <p className="mb-5 text-sm leading-6 text-slate-700">직접 실행한 PowerShell 창에서 상세 기록 포함 여부와 확인번호를 확인하세요. 승인한 이번 조회 결과로 사내 매출분석 자료를 {version?"교체합니다.":"등록합니다."}</p>
     {waiting?<div role="status" className="flex items-center gap-2 rounded-xl bg-slate-100 p-4 text-sm">
       <RefreshCw size={16} className="animate-spin"/> 전송을 기다리는 중입니다. PowerShell 창을 열어 두세요.
     </div>:<form onSubmit={async e=>{

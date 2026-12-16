@@ -4,6 +4,8 @@ import Link from "next/link";
 import {Search} from "lucide-react";
 import {type Item,type Partner,type Snapshot,sumAmounts} from "./model";
 
+import {Sales} from "./sales";
+import {ProjectRecord} from "./project-record";
 import {Setup} from "./pc-sync";
 import {ImportButton} from "./import-button";
 import {buildProjects,groups,hasBreakdown,projectSearch,summarize} from "./projects";
@@ -15,23 +17,39 @@ const fmt=(n:number)=>n.toLocaleString("ko-KR",{maximumFractionDigits:3});
 const total=sumAmounts;
 const stamp=(time:string)=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(time));
 
-type Props={initialCategory?:string;admin:boolean;directory:Partner[];snapshot:Snapshot|null;selected:string};
-export default function Revenue({admin,directory,snapshot,selected,initialCategory}:Props){
+type Props={tracking?:boolean;initialCategory?:string;admin:boolean;directory:Partner[];snapshot:Snapshot|null;selected:string};
+export default function Revenue({admin,directory,snapshot,selected,initialCategory,tracking}:Props){
+ const [tracker,track]=useState(!!tracking);
+ const [picked,pick]=useState(selected);
+ function changeView(projects:boolean){
+   track(projects);
+   const url=new URL(window.location.href);
+   if(projects)url.searchParams.set("view","projects");else url.searchParams.delete("view");
+   if(picked)url.searchParams.set("partner",picked);else url.searchParams.delete("partner");
+   url.searchParams.delete("business");
+   window.history.replaceState(null,"",url.pathname+url.search);
+ }
  if(!snapshot)return <main className="space-y-5 pb-12">
    <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#151619] px-6 py-7 text-white">
      <div><h1 className="text-2xl font-bold">파트너 매출분석</h1>
-     <p className="mt-2 text-sm text-slate-300">영업기회 · 수주 · 결재완료 매출</p></div>
+     <p className="mt-2 text-sm text-slate-300">CXMS 결재완료 매출</p></div>
      {admin&&<ImportButton snapshot={null}/>}
    </section>
    {admin?<Setup open/>:<section className={box}>관리자가 실적을 등록하면 여기에 표시됩니다.</section>}
  </main>;
- return <SavedRevenue initialCategory={initialCategory} directory={directory} admin={admin} snapshot={snapshot} selected={selected}/>;
+ return <div className="space-y-4">
+   <nav className="flex gap-5 border-b text-sm font-semibold" aria-label="분석 화면">
+    {["매출분석","사업 추적"].map((title,i)=><button key={title} className={"border-b-2 px-1 pb-3 "+(tracker===!!i?"border-slate-950 text-slate-950":"border-transparent text-slate-500")} aria-pressed={tracker===!!i} onClick={()=>{if(tracker!==!!i)changeView(!!i)}}>{title}</button>)}
+   </nav>
+   {tracker?<SavedRevenue initialCategory={tracking?initialCategory:"전체"} directory={directory} admin={admin} snapshot={snapshot} selected={picked} onPick={pick}/>:
+    <Sales initialCategory={tracking?"솔루션":initialCategory} directory={directory} admin={admin} snapshot={snapshot} selected={picked} pick={pick}/>}
+ </div>;
 }
 
-function SavedRevenue({admin,directory,snapshot,selected,initialCategory}:Props & {snapshot:Snapshot}){
+function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick}:Props & {snapshot:Snapshot;onPick:(s:string)=>void}){
  const report=snapshot.report;
  const [focus,setFocus]=useState("");
- const [partner,pick]=useState(selected),[term,query]=useState(""),[fy,year]=useState("전체"),[type,choose]=useState("매출"),[product,setProduct]=useState("전체"),[expand,more]=useState(false);
+ const [partner,pick]=useState(selected),[term,query]=useState(""),[fy,year]=useState("전체"),[type,choose]=useState("영업기회"),[product,setProduct]=useState("전체"),[expand,more]=useState(false);
  const [scope,setScope]=useState("인벤토리 기준"),[category,setCategory]=useState(initialCategory??"전체");
  const current=directory.find(p=>p.id===partner);
  const byId=useMemo(()=>new Map(directory.map(p=>[p.id,p.name])),[directory]);
@@ -70,7 +88,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory}:Props 
    window.history.replaceState(null,"",url.pathname+url.search+url.hash);
  }
  function reset(){setFocus("");year("전체");applyCategory("전체");setScope("인벤토리 기준");query("");setProduct("전체");more(false)}
- function select(id:string){setFocus("");pick(id);query("");more(false)}
+ function select(id:string){onPick(id);setFocus("");pick(id);query("");more(false)}
  function change(t:string){setFocus("");choose(t);setProduct("전체");more(false)}
  function tabs(options:string[],value:string,update:(v:string)=>void){
  return <div className="flex flex-wrap gap-1">{options.map(o=><button key={o} aria-pressed={value===o} className={btn+(o===value?" border-black bg-black text-white":" border-slate-200 bg-white text-slate-600")} onClick={()=>update(o)}>{o}</button>)}</div>
@@ -93,7 +111,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory}:Props 
  return <main className="space-y-5 pb-12 text-slate-950">
  <section className="relative overflow-hidden rounded-2xl bg-[#151619] px-6 py-7 text-white">
  <svg aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 opacity-30" viewBox="0 0 600 220" preserveAspectRatio="none">{Array.from({length:42},(_,i)=><path key={i} d={`M0 ${230+i*3} C240 ${210-i*5} 270 ${-130+i*9} 430 ${65+i*4} S630 ${200-i*7} 730 -10`} stroke="white" fill="none"/>)}</svg>
- <div className="relative flex flex-wrap items-center justify-between gap-4"><h1 className="text-2xl font-bold tracking-tight">{current?current.name+" · 사업 이력":"파트너 매출분석"}</h1>
+ <div className="relative flex flex-wrap items-center justify-between gap-4"><h1 className="text-2xl font-bold tracking-tight">{current?current.name+" · 사업 이력":"파트너 사업 추적"}</h1>
  <div className="flex flex-wrap gap-2">{current&&<Link href={"/dashboard/partners/"+current.id} className={btn+" border-white/40"}>파트너 상세</Link>}
  {admin&&<ImportButton snapshot={snapshot}/>}</div></div>
  <div className="relative mt-5 flex max-w-3xl flex-wrap gap-2">
@@ -115,7 +133,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory}:Props 
  <section className={box+" space-y-4"}>
    <div className="flex flex-wrap items-center justify-between gap-3">
     {tabs(["인벤토리 기준","인벤토리 미연결","전체 실적"],scope,v=>{setScope(v);year("전체");setFocus("");more(false);applyCategory("전체")})}
-    <button className={btn} onClick={()=>{reset();pick("")}}>필터 초기화</button>
+    <button className={btn} onClick={()=>{reset();select("")}}>필터 초기화</button>
    </div>
    <div className="flex flex-wrap items-center gap-3">
     <span className="text-sm font-semibold">사업 구분</span>
@@ -133,14 +151,14 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory}:Props 
     {primary?<p>인벤토리 계약업체와 프로젝트 코드를 기준으로 이후 수주·매출을 전 기간 연결합니다. 확도 100%만으로 수주 처리하지 않습니다.</p>:
      <p>미연결은 인벤토리에서 파트너를 특정하지 못한 사업입니다. 연도 선택 시 인벤토리 예상 수주연도, 수주일, 매출일을 각각 적용합니다.</p>}
     <p>{isLegacy?"현재는 사업명과 제품금액으로 추정합니다. 유지보수·유지관리·MA 표기와 제품 근거가 모두 있으면 혼합으로 표시합니다.":"유지보수·제품 금액과 계약 유형을 우선 적용합니다. 두 분야가 모두 확인되면 혼합입니다."} 사업별 총액을 한 분야에만 집계합니다.</p>
-    {isLegacy&&admin&&<p className="text-amber-800">유지보수 전용 금액은 이번 수집본에 없습니다. 다음 갱신부터 상단의 v2 프로그램을 사용하세요.</p>}
+    {isLegacy&&admin&&<p className="text-amber-800">유지보수 전용 금액은 이번 수집본에 없습니다. 다음 갱신부터 상단의 v3 프로그램을 사용하세요.</p>}
     {primary&&separate.length>0&&<button className="font-semibold underline underline-offset-4" onClick={()=>{setScope("인벤토리 미연결");year("전체");applyCategory("전체");setFocus("");more(false)}}>
       별도 실적 보기 · 인벤토리 미연결 {separate.length}개 사업 · 매출 {money(other.realized)}원 (전체 연도·분야)
     </button>}
    </div>
  </section>
  <KPIs projects={shown} attached={primary}/>
- <Comparison key={[partner,category,scope,fy,term].join("|")} projects={shown} names={byId} select={select} partner={partner}/>
+ <Comparison admin={admin} version={snapshot.version} key={[partner,category,scope,fy,term].join("|")} projects={shown} names={byId} select={select} partner={partner}/>
  <div className="flex flex-wrap items-center justify-between gap-2">
   {tabs(types,type,change)}{type==="영업기회"&&tabs(["전체","CONTRABASS","VIOLA","CMP"],product,setProduct)}
  </div>
@@ -149,6 +167,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory}:Props 
  <section className={box}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">{product==="전체"?"":product+" "}{type} 이력 · {items.length}건</h3><button className={btn} disabled={!items.length} onClick={download}>CSV 저장</button></div>
  {focus&&<div className="mt-4 rounded-xl bg-slate-100 p-4 text-sm">
  <div className="flex items-center justify-between"><strong>사업 이력 · {focus}</strong><button className={btn} onClick={()=>setFocus("")}>닫기</button></div>
+ {admin&&shown.filter(p=>p.code===focus).map(p=><ProjectRecord key={p.key} project={p} version={snapshot.version}/>)}
  <p className="my-2 text-xs">선택한 사업의 연결 이력입니다.</p>
  {rows.filter(x=>x.code===focus&&(!partner||x.id===partner)).map((x,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-t border-slate-200 py-2"><b>{x.type} · {byId.get(x.id)}</b><span>{x.ref}</span><span>{x.date||x.year} · {x.stage}</span><strong>{money(x.amount)} {unit}</strong></div>)}</div>}
  <div className="mt-4 overflow-x-auto"><table className="w-full whitespace-nowrap text-left text-sm"><thead className="bg-slate-50 text-slate-600"><tr>{["파트너","사업명 / 코드","사업 구분","고객사","시기","확도·상태",type==="영업기회"?"제품금액":type+"액"].map(h=><th key={h} className="p-3 last:text-right">{h}</th>)}</tr></thead>

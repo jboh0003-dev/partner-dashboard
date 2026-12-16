@@ -30,6 +30,11 @@ FIELDS = {
 }
 
 
+if "--details" in sys.argv:
+    FIELDS["invt"] += " mber_nm dept_nm"
+    FIELDS["btndr"] += " btndr_ctrct_nm ctrct_dt ctrct_sdt ctrct_edt cnsl_ttl_nm cnsl_cn cnsl_stts"
+
+
 class Stop(Exception):
     pass
 
@@ -150,6 +155,8 @@ def main():
     print("파트너커넥트 | CXMS 영업기회·수주·매출 갱신")
     print("목동 VPN에 접속한 뒤 DB 비밀번호를 입력하세요. 비밀번호는 PC에 저장하지 않습니다.")
     print("관리자 승인 후 파트너커넥트로 실적을 전송합니다. 기존 자료는 새 조회 결과로 교체됩니다.")
+    if "--details" in sys.argv:
+        print("영업 담당·부서, 계약명·기간, CXMS 제목·본문·상태가 포함됩니다. 승인한 관리자만 해당 상세를 볼 수 있습니다.")
     transfer(collect())
 
 
@@ -172,7 +179,7 @@ export async function GET(){
   if(!auth.ok || auth.role!=="admin")return new Response(null,{status:403});
   return new Response(collector,{headers:{
     "Content-Type":"application/octet-stream",
-    "Content-Disposition":'attachment; filename="CXMS_Sync_v2.py"',
+    "Content-Disposition":'attachment; filename="CXMS_Sync_v3.py"',
     "Cache-Control":"private, no-store",
     "X-Content-Type-Options":"nosniff"
   }});

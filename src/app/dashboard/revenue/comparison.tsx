@@ -1,3 +1,4 @@
+import {ProjectRecord} from "./project-record";
 import {useState} from "react";
 import {ChevronDown,ChevronRight} from "lucide-react";
 import {accuracy,format as fmt,hasBreakdown,summarize,type Project} from "./projects";
@@ -37,12 +38,13 @@ export function KPIs({projects,attached}:{projects:Project[];attached:boolean}){
   </div>;
 }
 
-function Detail({project:p}:{project:Project}){
+function Detail({project:p,admin,version}:{project:Project;admin:boolean;version:string}){
   const inv=p.inventory;
   return <div className="space-y-3 bg-slate-50 px-5 py-4 text-left">
     <div className={line}>
       <strong>{p.client||"고객사 미입력"}</strong><span className={hint}>{p.category} · {p.reason}</span>
     </div>
+    {admin&&<ProjectRecord project={p} version={version}/>}
     {inv&&<p className="text-sm">인벤토리 {inv.year} {inv.date} · 확도 {accuracy(p)} {inv.status?" · "+inv.status:""} · 예상 제품액 {fmt(inv.amount)}
       {hasBreakdown(inv)&&" · 예상 유지보수액 "+fmt(inv.maintenance)}
       {inv.businessType&&" · "+inv.businessType}</p>}
@@ -69,7 +71,7 @@ function Detail({project:p}:{project:Project}){
   </div>;
 }
 
-export function Comparison({projects,names,select,partner}:{projects:Project[];names:Map<string,string>;select:(s:string)=>void;partner:string}){
+export function Comparison({admin,version,projects,names,select,partner}:{admin:boolean;version:string;projects:Project[];names:Map<string,string>;select:(s:string)=>void;partner:string}){
  const [open,toggle]=useState("");
  const [filter,setFilter]=useState("전체");
  const groups=new Map<string,Project[]>();
@@ -119,7 +121,7 @@ export function Comparison({projects,names,select,partner}:{projects:Project[];n
          <span>{accuracy(p)}</span><span>{fmt(p.inventory?.amount)}</span><span>{p.orders.length||(p.sales.length?"기간 외":"미연결")}</span>
          <span>{moneyCell(p.orders)}</span><b>{moneyCell(p.sales)}</b>
         </button>
-        {selected&&<Detail project={p}/>}
+        {selected&&<Detail project={p} admin={admin} version={version}/>}
       </div>;
      })}
     </div>
