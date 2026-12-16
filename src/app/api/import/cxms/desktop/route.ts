@@ -24,9 +24,9 @@ import webbrowser
 SITE = "https://partner-dashboard-lemon.vercel.app"
 SYNC = SITE + "/api/public/cxms-sync"
 FIELDS = {
-    "invt": "prjct_cd prjct_nm client_nm ex_order_year ex_order_qu rcvord_rpblty rcvord_sttus ctrct_cmpny_nm p_cbiaas p_viola p_cmp p_clarinet p_symphony p_legato p_legatodr p_trombone p_concerto p_reverse p_ppp p_etc",
-    "btndr": "prjct_cd btndr_cd btndr_dt client_nm amt_prd amt_total",
-    "sales": "prjct_cd btndr_cd sls_cd btndr_sls_rnd sls_dt client_nm issue_stts amt_prd amt_total",
+    "invt": "prjct_cd prjct_nm client_nm ex_order_year ex_order_qu rcvord_rpblty rcvord_sttus ctrct_cmpny_nm p_cbiaas p_viola p_cmp p_clarinet p_symphony p_legato p_legatodr p_trombone p_concerto p_reverse p_ppp p_etc g_items g_svc g_mnt product_ctrct_ty",
+    "btndr": "prjct_cd btndr_cd btndr_dt client_nm amt_prd amt_total inventory_type amt_gds amt_svc amt_mnt",
+    "sales": "prjct_cd btndr_cd sls_cd btndr_sls_rnd sls_dt client_nm issue_stts amt_prd amt_total amt_gds amt_svc amt_mnt",
 }
 
 
@@ -172,7 +172,7 @@ export async function GET(){
   if(!auth.ok || auth.role!=="admin")return new Response(null,{status:403});
   return new Response(collector,{headers:{
     "Content-Type":"application/octet-stream",
-    "Content-Disposition":'attachment; filename="CXMS_Sync.py"',
+    "Content-Disposition":'attachment; filename="CXMS_Sync_v2.py"',
     "Cache-Control":"private, no-store",
     "X-Content-Type-Options":"nosniff"
   }});

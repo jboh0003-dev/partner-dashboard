@@ -1,5 +1,5 @@
 export type Partner={id:string;name:string};
-export type Item={order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
+export type Item={maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
 export const norm=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/\s/g,"").replace(/^(주식회사|\(주\))|(?:주식회사|\(주\))$/g,"");
 export function yearOf(v:unknown){
  const y=String(v??"").match(/^(?:FY)?(20\d\d|\d\d)(?:\D|$)/i)?.[1];
@@ -37,7 +37,9 @@ export function parseCXMS(raw:string, directory:Partner[]){
   const id=resolve(r.ctrct_cmpny_nm);
   if(!id){skipped.unmatched++;continue}
   const vals=Object.keys(r).filter(k=>k.startsWith("p_")).map(k=>amount(r[k])).filter((v):v is number=>v!==null);
-  rows.push({id,code,ref:code,name:str(r.prjct_nm),client:str(r.client_nm),year:yearOf(r.ex_order_year),date:str(r.ex_order_qu),type:"영업기회",stage:str(r.rcvord_rpblty)||str(r.rcvord_sttus),amount:vals.length?vals.reduce((a,b)=>a+b,0):null,cb:amount(r.p_cbiaas)||0,viola:amount(r.p_viola)||0,cmp:amount(r.p_cmp)||0});
+  rows.push({id,code,ref:code,
+   ...("g_mnt" in r?{maintenance:amount(r.g_mnt),goods:amount(r.g_items),service:amount(r.g_svc)}:{}),
+   businessType:str(r.product_ctrct_ty),status:str(r.rcvord_sttus),name:str(r.prjct_nm),client:str(r.client_nm),year:yearOf(r.ex_order_year),date:str(r.ex_order_qu),type:"영업기회",stage:str(r.rcvord_rpblty)||str(r.rcvord_sttus),amount:vals.length?vals.reduce((a,b)=>a+b,0):null,cb:amount(r.p_cbiaas)||0,viola:amount(r.p_viola)||0,cmp:amount(r.p_cmp)||0});
  }
  const buyers=new Map<string,Set<string>>();
  for(const s of d.sales){
@@ -63,16 +65,19 @@ export function parseCXMS(raw:string, directory:Partner[]){
    if(sales&&str(r.issue_stts)!=="결재완료"){skipped.pending++;continue}
    const order=str(r.btndr_cd),key=JSON.stringify([code,order]);
    const direct=resolve(r.client_nm);
-   const attached=sales?orders.get(key):resolve(p?.ctrct_cmpny_nm);
+   const inventoryPartner=resolve(p?.ctrct_cmpny_nm);
+   const attached=sales?orders.get(key):inventoryPartner;
    if(sales&&!attached){skipped.unmatched++;continue}
-   if(sales&&direct&&direct!==attached){skipped.conflict++;continue}
+   if(sales&&!inventoryPartner&&direct&&direct!==attached){skipped.conflict++;continue}
    const buyer=buyers.get(key);
-   const id=sales?attached:direct||attached||(buyer?.size===1?[...buyer][0]:undefined);
+   const id=sales?attached:attached||direct||(buyer?.size===1?[...buyer][0]:undefined);
    if(!id){skipped.unmatched++;continue}
    accepted.add(r);
    if(!sales)orders.set(key,id);
    const date=str(sales?r.sls_dt:r.btndr_dt);
-   rows.push({id,order,code,name:str(p?.prjct_nm),client:str(p?.client_nm)||str(r.client_nm),year:yearOf(date),date,type:sales?"매출":"수주",
+   rows.push({id,order,code,
+    ...("amt_mnt" in r?{maintenance:amount(r.amt_mnt),goods:amount(r.amt_gds),service:amount(r.amt_svc)}:{}),
+    businessType:str(r.inventory_type),name:str(p?.prjct_nm),client:str(p?.client_nm)||str(r.client_nm),year:yearOf(date),date,type:sales?"매출":"수주",
     stage:sales?"결재완료":"수주 등록",amount:amount(r.amt_total),product:amount(r.amt_prd),ref:[str(r.btndr_cd),sales?[str(r.sls_cd),str(r.btndr_sls_rnd)].filter(Boolean).join(" / "):""].filter(Boolean).join(" · "),cb:0,viola:0,cmp:0});
   }
  }
@@ -90,7 +95,7 @@ export function parseCXMS(raw:string, directory:Partner[]){
   if(included.length!==displayed.length||!close(inside,rendered)||!close(original,rendered+outside))
    throw Error("원본과 화면의 건수 또는 금액이 일치하지 않습니다.");
   return {type,count:source.length,included:included.length,excluded:excluded.length,missing,
-   original:missing?null:original,inside:included.some(r=>amount(r.amt_total)===null)?null:inside,
+   original:missing?null:original,inside:included.every(r=>amount(r.amt_total)===null)?null:inside,
    outside:excluded.some(r=>amount(r.amt_total)===null)?null:outside};
  }
  const approved=d.sales.filter(s=>str(s.issue_stts)==="결재완료");
@@ -99,7 +104,7 @@ export function parseCXMS(raw:string, directory:Partner[]){
 }
 
 export function sumAmounts(items:Item[]){
- return items.length && items.every(i=>i.amount!=null)?items.reduce((n,i)=>n+i.amount!,0):null;
+ return items.some(i=>i.amount!=null)?items.reduce((n,i)=>n+i.amount!,0):null;
 }
 
 export function compareDeals(rows:Item[],byId:Map<string,string>,partner:string,year:string,term:string){

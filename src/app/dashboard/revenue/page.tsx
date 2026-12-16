@@ -6,7 +6,7 @@ import Revenue from "./revenue";
 
 export const dynamic = "force-dynamic";
 
-export default async function RevenuePage({searchParams}:{searchParams:Promise<{partner?:string;cxmsPc?:string}>}) {
+export default async function RevenuePage({searchParams}:{searchParams:Promise<{partner?:string;cxmsPc?:string;business?:string}>}) {
   const auth=await getCachedViewerAuthContext();
   if (!canViewRevenue(auth)) redirect("/dashboard");
   const params=await searchParams;
@@ -20,7 +20,8 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
     // Reconciliation totals include business outside the partner list. Only admins need these.
     if (snapshot && !auth.isAdmin) snapshot.report.checks=[];
     const selected=directory.some(p=>p.id===params.partner)?params.partner!:"";
-    return <Revenue key={(snapshot?.version??"empty")+selected} admin={auth.isAdmin}
+    const initialCategory=params.business==="solution"?"솔루션":params.business==="maintenance"?"유지보수":"전체";
+    return <Revenue key={(snapshot?.version??"empty")+selected+initialCategory} initialCategory={initialCategory} admin={auth.isAdmin}
       directory={directory} snapshot={snapshot} selected={selected}/>;
   } catch {
     return <section role="alert" className="ui-card p-6">

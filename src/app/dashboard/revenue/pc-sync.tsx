@@ -2,17 +2,17 @@
 import {useEffect,useState} from "react";
 import {Check,Copy,Download,RefreshCw} from "lucide-react";
 
-const command='python "$env:USERPROFILE\\Downloads\\CXMS_Sync.py"';
+const command='python "$env:USERPROFILE\\Downloads\\CXMS_Sync_v2.py"';
 export function Setup({open=false}:{open?:boolean}) {
   const [copied,mark]=useState(false);
   return <details open={open} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
     <summary className="cursor-pointer text-base font-bold">회사 PC에서 CXMS 갱신</summary>
     <p className="mt-3 text-sm text-slate-600">목동 VPN에 접속한 뒤 실행하세요. 매번 최신 인벤토리·수주·매출을 다시 조회합니다.</p>
     <div className="my-4 flex flex-wrap items-center gap-3">
-      <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white" href="/api/import/cxms/desktop" download="CXMS_Sync.py">
-        <Download size={16}/> 갱신 프로그램 받기
+      <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white" href="/api/import/cxms/desktop" download="CXMS_Sync_v2.py">
+        <Download size={16}/> 갱신 프로그램 v2 받기
       </a>
-      <span className="text-sm text-slate-500">최초 1회만 다운로드 폴더에 저장하세요.</span>
+      <span className="text-sm text-slate-500">유지보수 금액과 계약 유형이 추가된 v2를 다운로드 폴더에 한 번 저장하세요.</span>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-100 p-3">
       <code className="select-all break-all text-sm">{command}</code>

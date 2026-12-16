@@ -1,9 +1,9 @@
 // Whitelist before sending anything to Partner Connect. Quotes and DB settings stay off the wire.
 const common = "prjct_cd client_nm";
 const fields = {
-  invt: (common + " ctrct_cmpny_nm prjct_nm ex_order_year ex_order_qu rcvord_rpblty rcvord_sttus p_cbiaas p_viola p_cmp p_clarinet p_symphony p_legato p_legatodr p_trombone p_concerto p_reverse p_ppp p_etc").split(" "),
-  btndr: (common + " btndr_cd btndr_dt amt_total amt_prd").split(" "),
-  sales: (common + " btndr_cd sls_cd btndr_sls_rnd sls_dt issue_stts amt_total amt_prd").split(" ")
+  invt: (common + " ctrct_cmpny_nm prjct_nm ex_order_year ex_order_qu rcvord_rpblty rcvord_sttus p_cbiaas p_viola p_cmp p_clarinet p_symphony p_legato p_legatodr p_trombone p_concerto p_reverse p_ppp p_etc g_items g_svc g_mnt product_ctrct_ty").split(" "),
+  btndr: (common + " btndr_cd btndr_dt amt_total amt_prd inventory_type amt_mnt amt_svc amt_gds").split(" "),
+  sales: (common + " btndr_cd sls_cd btndr_sls_rnd sls_dt issue_stts amt_total amt_prd amt_gds amt_svc amt_mnt").split(" ")
 };
 type Table = keyof typeof fields;
 type Value = string | number | null;
@@ -33,6 +33,7 @@ export function projectExport(raw:string) {
       const out:Record<string,Value>={};
       for (const k of fields[table]) {
         const v:unknown=row[k];
+        if ((k==="g_mnt" || k==="amt_mnt") && k in row && (v===null || v==="")) {out[k]=null;continue;}
         if (v===undefined || v===null || v==="") continue;
         if ((typeof v!=="string" && typeof v!=="number") || (typeof v==="string" && v.length>4096)) {
           throw Error(titles[table]+" "+(i+1)+"행의 형식을 확인하세요.");
