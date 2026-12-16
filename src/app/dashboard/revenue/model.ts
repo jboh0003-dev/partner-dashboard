@@ -95,7 +95,7 @@ export function parseCXMS(raw:string, directory:Partner[]){
  }
  const approved=d.sales.filter(s=>str(s.issue_stts)==="결재완료");
  const checks=[audit("수주",d.btndr,deals.flatMap(d=>d.orders)),audit("결재완료 매출",approved,deals.flatMap(d=>d.sales))];
- return {rows,skipped,time:d.time,orders:d.btndr.length,sales:d.sales.length,checks};
+ return {rows,skipped,time:d.time,inventory:d.invt.length,orders:d.btndr.length,sales:d.sales.length,checks};
 }
 
 export function sumAmounts(items:Item[]){
@@ -121,3 +121,9 @@ export function compareDeals(rows:Item[],byId:Map<string,string>,partner:string,
   return {...d,orders,sales,order:d.orders[0],booked:sumAmounts(orders),realized:sumAmounts(sales)};
  }).filter(d=>d.orders.length||d.sales.length).sort((a,b)=>(b.realized??-Infinity)-(a.realized??-Infinity)||b.order.date.localeCompare(a.order.date));
 }
+
+export type Snapshot = {
+  version:string;
+  savedAt:string;
+  report:ReturnType<typeof parseCXMS>;
+};
