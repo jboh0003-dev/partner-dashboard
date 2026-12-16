@@ -199,6 +199,7 @@ export function PartnerAdminTable({ rows, csvRows, isAdmin = false }: PartnerAdm
         value: () => "",
         render: (row) => (
           <div className="flex flex-wrap items-center justify-end gap-1.5 select-none">
+            <ActionLink href={`/dashboard/revenue?partner=${row.partner.id}`}>이력</ActionLink>
             <ActionLink href={`/dashboard/partners/${row.partner.id}`}>보기</ActionLink>
             {isAdmin ? (
               <>

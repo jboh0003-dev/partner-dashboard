@@ -202,7 +202,10 @@ export function PartnerDetailTabs({
         {active === "documents" ? (
           <PartnerDocumentsTab partnerId={partner.id} documents={documents} isAdmin={isAdmin} />
         ) : null}
-        {active === "performance" ? <PartnerPerformanceTab performance={performance} /> : null}
+        {active === "performance" ? <>
+          <Link className="my-3 inline-flex rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white" href={`/dashboard/revenue?partner=${partner.id}`}>매출분석 · 사업 이력</Link>
+          <PartnerPerformanceTab performance={performance} />
+        </> : null}
         {active === "notes" ? (
           <NotesTab
             partnerId={partner.id}
