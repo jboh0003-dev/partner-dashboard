@@ -35,8 +35,8 @@ export function ImportButton({snapshot}:{snapshot:Snapshot|null}){
       if(before && (data.invt.length<before.inventory*0.8 || data.btndr.length<before.orders*0.8 || data.sales.length<before.sales*0.8)) {
         if(!window.confirm("기존 자료보다 20% 이상 줄어든 항목이 있습니다. 인벤토리 "+data.invt.length+"건, 수주 "+data.btndr.length+"건, 매출 "+data.sales.length+"건으로 교체할까요?"))return;
       }
-      if (data.btndr.some(row=>row.cnsl_cn||row.cnsl_ttl_nm||row.btndr_ctrct_nm)||data.invt.some(row=>row.mber_nm||row.dept_nm)) {
-        if(!window.confirm("이 파일에 영업 담당, 계약 또는 CXMS 상세 기록이 포함되어 있습니다. 승인 관리자 전용으로 함께 저장할까요? 취소하면 전송하지 않습니다."))return;
+      if (data.sales.some(row=>row.mber_id||row.sls_bln_mm||row.txiv_pblcn_type_cd||row.sls_clm_se_vl)||data.btndr.some(row=>row.ord_perf_slmn||row.orgnz_nm||row.btndr_mnbd_nm||row.cnsl_cn||row.cnsl_stts||row.cnsl_ttl_nm||row.btndr_ctrct_nm||row.ctrct_dt||row.ctrct_sdt||row.ctrct_edt)||data.invt.some(row=>row.mber_nm||row.dept_nm)) {
+        if(!window.confirm("이 파일에 영업 담당, 계약, 매출 사용자 ID 또는 CXMS 상세 기록이 포함되어 있습니다. 승인 관리자 전용으로 함께 저장할까요? 취소하면 전송하지 않습니다."))return;
       }
       const body=new Blob([JSON.stringify(data)],{type:"application/json"});
       const gzip=typeof CompressionStream!=="undefined";

@@ -2,8 +2,8 @@
 const common = "prjct_cd client_nm";
 const fields = {
   invt: (common + " ctrct_cmpny_nm prjct_nm ex_order_year ex_order_qu rcvord_rpblty rcvord_sttus p_cbiaas p_viola p_cmp p_clarinet p_symphony p_legato p_legatodr p_trombone p_concerto p_reverse p_ppp p_etc g_items g_svc g_mnt product_ctrct_ty mber_nm dept_nm").split(" "),
-  btndr: (common + " btndr_cd btndr_dt amt_total amt_prd inventory_type amt_mnt amt_svc amt_gds btndr_ctrct_nm ctrct_dt ctrct_sdt ctrct_edt cnsl_ttl_nm cnsl_cn cnsl_stts").split(" "),
-  sales: (common + " btndr_cd sls_cd btndr_sls_rnd sls_dt issue_stts amt_total amt_prd amt_gds amt_svc amt_mnt").split(" ")
+  btndr: (common + " btndr_cd btndr_dt amt_total amt_prd inventory_type amt_mnt amt_svc amt_gds btndr_ctrct_nm ctrct_dt ctrct_sdt ctrct_edt cnsl_ttl_nm cnsl_cn cnsl_stts ord_perf_slmn orgnz_nm btndr_mnbd_nm").split(" "),
+  sales: (common + " btndr_cd sls_cd btndr_sls_rnd sls_dt issue_stts amt_total amt_prd amt_gds amt_svc amt_mnt mber_id sls_bln_mm txiv_pblcn_type_cd sls_clm_se_vl").split(" ")
 };
 type Table = keyof typeof fields;
 type Value = string | number | null;

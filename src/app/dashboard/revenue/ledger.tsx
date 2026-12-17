@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {useState} from "react";
 import {ChevronLeft,Download,Search} from "lucide-react";
 import {norm,type Snapshot,type ReviewSale} from "./model";
@@ -14,12 +15,13 @@ export function csv(rows:(string|number|null|undefined)[][],filename:string){
  link.download=filename+".csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
 }
 
-type Entry=ReviewSale & {partner:string};
+type Entry=ReviewSale & {partner:string;href?:string};
 export function Ledger({snapshot,projects,names,period,reviewOnly=false,close}:{reviewOnly?:boolean;snapshot:Snapshot;projects:Project[];names:Map<string,string>;period:string;close:()=>void}){
  const {review,checks}=snapshot.report;
  const audit=checks[1];
  const [year,change]=useState(period),[scope,setScope]=useState(reviewOnly?"파트너 집계 외":"전체"),[search,query]=useState(""),[limit,more]=useState(50);
  const entries:Entry[]=projects.flatMap(p=>p.sales.map(s=>({
+    href:"/dashboard/revenue?"+new URLSearchParams({business:"all",partner:p.id,project:p.code,month:s.date.slice(0,7),sale:s.ref}),
     date:s.date,year:s.year,code:p.code,name:p.name,buyer:s.buyer||"",ref:salesRef(s),
     reason:"",amount:s.amount,product:s.product??null,maintenance:s.maintenance??null,hasInventory:!!p.inventory,
     hasOrder:!!s.order&&p.orders.some(o=>o.order===s.order),partner:names.get(p.id)||"기존 파트너"
@@ -65,7 +67,7 @@ export function Ledger({snapshot,projects,names,period,reviewOnly=false,close}:{
       <table className="w-full min-w-[920px] text-left text-sm"><thead className="sticky top-0 bg-slate-100 text-slate-600"><tr>
         {["매출일 / 회차","사업명 / 코드","매출처","파트너","미연결 항목","집계 구분","매출액 (원)"].map(h=><th className="p-3 last:text-right" key={h}>{h}</th>)}
       </tr></thead><tbody>{shown.slice(0,limit).map((e,i)=><tr key={i} className="border-t border-slate-100 hover:bg-blue-50">
-        <td className="whitespace-nowrap p-3">{e.date||"—"}<small className="block text-slate-500">{e.ref||"—"}</small></td>
+        <td className="whitespace-nowrap p-3">{e.date||"—"}{e.href?<Link prefetch={false} href={e.href} className="block text-xs font-semibold text-blue-700 hover:underline">{e.ref} · 상세 보기</Link>:<small className="block text-slate-500">{e.ref||"—"}</small>}</td>
         <td className="max-w-xs p-3 font-semibold">{e.name||"사업명 미확인"}<small className="block font-normal text-slate-500">{e.code||"코드 없음"}</small></td>
         <td className="p-3">{e.buyer||"—"}</td><td className="p-3">{e.partner||"—"}</td>
         <td className="p-3 text-amber-800">{status(e)||"—"}</td><td className="p-3">{e.reason||"파트너 집계"}</td>

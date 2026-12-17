@@ -33,7 +33,8 @@ FIELDS = {
 
 if INCLUDE_DETAILS:
     FIELDS["invt"] += " mber_nm dept_nm"
-    FIELDS["btndr"] += " btndr_ctrct_nm ctrct_dt ctrct_sdt ctrct_edt cnsl_ttl_nm cnsl_cn cnsl_stts"
+    FIELDS["btndr"] += " btndr_ctrct_nm ctrct_dt ctrct_sdt ctrct_edt cnsl_ttl_nm cnsl_cn cnsl_stts ord_perf_slmn orgnz_nm btndr_mnbd_nm"
+    FIELDS["sales"] += " mber_id sls_bln_mm txiv_pblcn_type_cd sls_clm_se_vl"
 
 
 class Stop(Exception):
@@ -157,7 +158,7 @@ def main():
     print("목동 VPN에 접속한 뒤 DB 비밀번호를 입력하세요. 비밀번호는 PC에 저장하지 않습니다.")
     print("관리자 승인 후 파트너커넥트로 실적을 전송합니다. 기존 자료는 새 조회 결과로 교체됩니다.")
     if INCLUDE_DETAILS:
-        print("영업 담당·부서, 계약명·기간, CXMS 제목·본문·상태가 포함됩니다. 승인한 관리자만 해당 상세를 볼 수 있습니다.")
+        print("영업 담당·부서, 계약 정보, 수주 기록 원문·상태, 매출 사용자 ID·청구 정보가 포함됩니다. 승인한 관리자만 해당 상세를 볼 수 있습니다.")
     transfer(collect())
 
 
@@ -179,7 +180,7 @@ export async function GET(req:Request){
   const auth=await requireAdmin();
   if(!auth.ok || auth.role!=="admin")return new Response(null,{status:403});
   const detailed=new URL(req.url).searchParams.get("details")==="1";
-  const name=detailed?"CXMS_Sync_Details.py":"CXMS_Sync_v3.py";
+  const name=detailed?"CXMS_Sync_Details_v4.py":"CXMS_Sync_v3.py";
   const client=detailed?collector.replace('INCLUDE_DETAILS = "--details" in sys.argv','INCLUDE_DETAILS = True'):collector;
   return new Response(client,{headers:{
     "Content-Type":"application/octet-stream",

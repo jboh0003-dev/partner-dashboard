@@ -17,7 +17,16 @@ export async function POST(req:Request){
   if(error)return reply(503);
   if(!data)return reply(403);
   if(data.version_id!==body.version)return reply(409);
-  const records=(data.report.rows as Item[]).filter(r=>r.code===body.code&&r.id===body.partner&&r.detail)
-    .map(r=>r.detail);
+  const rows=(data.report.rows as Item[]).filter(r=>r.code===body.code&&r.id===body.partner);
+  const scoped=body.ref!==undefined||body.order!==undefined;
+  if(scoped){
+    if(typeof body.ref!=="string"||!body.ref||body.ref.length>1024||typeof body.order!=="string"||body.order.length>256)return reply(400);
+    const match=rows.filter(r=>r.type==="매출"&&r.ref===body.ref&&(r.order||"")===body.order);
+    if(match.length!==1)return reply(404);
+  }
+  const records=rows.filter(r=>r.detail&&(!scoped||r.type==="영업기회"||
+    (r.type==="수주"&&body.order&&r.order===body.order)||
+    (r.type==="매출"&&r.ref===body.ref&&(r.order||"")===body.order)))
+    .map(r=>({...r.detail,kind:r.type,ref:r.ref,date:r.date}));
   return reply(200,{records});
 }

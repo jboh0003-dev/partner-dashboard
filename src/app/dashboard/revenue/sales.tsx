@@ -2,10 +2,11 @@ import {useMemo,useState} from "react";
 import {ChevronDown,ChevronRight,Download,Search,RotateCcw,BookOpen,RefreshCw,CheckCircle2,X,ArrowUpRight} from "lucide-react";
 import Link from "next/link";
 import type {Partner,Snapshot} from "./model";
-import {buildProjects,format as fmt,hasBreakdown} from "./projects";
+import {buildProjects,format as fmt} from "./projects";
 import {analyze,aggregate,modes,salesRef,sum,missing,matches,type Mode} from "./sales-data";
 import {Setup} from "./pc-sync";
 import {ImportButton} from "./import-button";
+import {SaleDetail} from "./sale-detail";
 import {ProjectRecord} from "./project-record";
 import {Period,thisYear} from "./period";
 import {Ledger,csv} from "./ledger";
@@ -15,11 +16,11 @@ const field="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-
 const muted="text-xs leading-5 text-slate-500";
 const stamp=(time:string)=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(time));
 const labels:Record<Mode,string>={"솔루션":"솔루션 매출","유지보수":"유지보수 매출","전체 매출":"전체 매출"};
-type Props={through?:string;month?:string;period:string;setPeriod:(s:string)=>void;initialCategory?:string;admin:boolean;directory:Partner[];snapshot:Snapshot;selected:string;pick:(v:string)=>void};
-export function Sales({month,through,period:year,setPeriod,initialCategory,admin,directory,snapshot,selected,pick}:Props){
+type Props={target?:{key:string;ref:string};through?:string;month?:string;period:string;setPeriod:(s:string)=>void;initialCategory?:string;admin:boolean;directory:Partner[];snapshot:Snapshot;selected:string;pick:(v:string)=>void};
+export function Sales({target,month,through,period:year,setPeriod,initialCategory,admin,directory,snapshot,selected,pick}:Props){
  const [mode,change]=useState<Mode>(initialCategory==="유지보수"||initialCategory==="전체 매출"?initialCategory:"솔루션");
  const [scope,setScope]=useState("전체"),[term,query]=useState(""),[product,choose]=useState("");
- const [focus,open]=useState(""),[sort,order]=useState(month?"금액순":"최근순"),[rank,by]=useState("파트너"),[ledger,showLedger]=useState(""),[sync,showSync]=useState(false);
+ const [focus,open]=useState(target?.key||""),[sort,order]=useState(month?"금액순":"최근순"),[rank,by]=useState("파트너"),[ledger,showLedger]=useState(""),[sync,showSync]=useState(false);
  const allProjects=useMemo(()=>buildProjects(snapshot.report.rows),[snapshot.report.rows]);
  const projects=useMemo(()=>month||through?allProjects.map(p=>({...p,
    sales:p.sales.filter(s=>(!month||s.date.startsWith(month+"-"))&&(!through||s.date.slice(0,10)<=through))
@@ -51,12 +52,14 @@ export function Sales({month,through,period:year,setPeriod,initialCategory,admin
  function partner(id:string){
    pick(id);clear();query("");by("파트너");
    const url=new URL(window.location.href);
+   url.searchParams.delete("project");url.searchParams.delete("sale");
    if(id)url.searchParams.set("partner",id);else url.searchParams.delete("partner");
    window.history.replaceState(null,"",url.pathname+url.search);
  }
  function selectMode(next:Mode){
    change(next);clear();setScope("전체");
    const url=new URL(window.location.href);
+   url.searchParams.delete("project");url.searchParams.delete("sale");
    url.searchParams.set("business",next==="유지보수"?"maintenance":next==="솔루션"?"solution":"all");
    window.history.replaceState(null,"",url.pathname+url.search);
  }
@@ -90,7 +93,7 @@ export function Sales({month,through,period:year,setPeriod,initialCategory,admin
       <optgroup label="그 외 파트너">{directory.filter(d=>!seen.has(d.id)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
     </select>
     <label className="flex h-11 min-w-44 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-slate-500 focus-within:border-blue-500">
-      <Search size={17}/><input type="search" aria-label="매출 검색" className="min-w-0 flex-1 bg-transparent text-sm text-slate-950 outline-none" placeholder="파트너 · 고객사 · 사업명 · 코드" value={term} onChange={e=>{query(e.target.value);clear()}}/>
+      <Search size={17}/><input type="search" aria-label="매출 검색" className="min-w-0 flex-1 bg-transparent text-sm text-slate-950 outline-none" placeholder="파트너 · 매출처 · 사업명 · 수주/매출 코드" value={term} onChange={e=>{query(e.target.value);clear()}}/>
     </label>
     <button title="필터 초기화" aria-label="필터 초기화" className={field+" flex h-11 items-center gap-1"} onClick={reset}><RotateCcw size={15}/> 초기화</button>
   </div>
@@ -141,6 +144,7 @@ export function Sales({month,through,period:year,setPeriod,initialCategory,admin
      </div>
      {shown.map(({p,label,latest,value,lines:parts})=>{
        const active=focus===p.key;
+       const targetHere=target?.key===p.key&&parts.some(l=>l.item.ref===target.ref);
        const unlinked=parts.filter(l=>missing(p,l.item)).length;
        return <article key={p.key} className="border-b border-slate-100 last:border-0">
          <button className={"grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-4 text-left md:grid-cols-[minmax(0,1fr)_21%_24%] md:px-5 "+(active?"bg-blue-50":"hover:bg-slate-50")} aria-expanded={active} onClick={()=>open(active?"":p.key)}>
@@ -162,12 +166,11 @@ export function Sales({month,through,period:year,setPeriod,initialCategory,admin
          </button>
          {active&&<div className="space-y-2 bg-slate-50 px-5 pb-4 pt-3 text-sm">
            <div className="flex flex-wrap justify-between gap-2"><b>{p.code} · 결재완료</b><button className="font-semibold text-blue-700" onClick={()=>partner(p.id)}>{title(p.id)}만 보기</button></div>
-           {parts.map(({item:s,value:v},k)=><div key={k} className="border-t py-2">
-             <div className="flex flex-wrap justify-between gap-2"><span>{s.date} · {salesRef(s)}</span><span>매출처　{s.buyer||"미수집"}</span><b>{v==null?"미입력":fmt(v)+"원"}</b></div>
-             {!!missing(p,s)&&<p className="mt-1 text-xs font-semibold text-amber-800">{missing(p,s)==="모두 미연결"?"수주·인벤토리 미연결":missing(p,s)}</p>}
-             {mode==="전체 매출"&&hasBreakdown(s)&&<p className={muted}>제품 {fmt(s.product)}　상품 {fmt(s.goods)}　용역 {fmt(s.service)}　유지보수 {fmt(s.maintenance)}</p>}
-           </div>)}
-           {admin&&<ProjectRecord project={p} version={snapshot.version}/>}
+           {parts.map(({item:s,value:v},k)=>{
+             const selectedSale=!!targetHere&&target?.ref===s.ref;
+             return <SaleDetail key={s.ref} project={p} sale={s} value={v} mode={mode} partner={title(p.id)}
+               version={snapshot.version} admin={admin} expanded={targetHere?selectedSale:k===0} targeted={selectedSale}/>;
+           })}
          </div>}
        </article>;
      })}

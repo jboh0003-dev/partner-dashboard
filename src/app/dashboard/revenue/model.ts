@@ -4,13 +4,16 @@ const productLabels:Record<string,string>={
  p_symphony:"SYMPHONY",p_legato:"LEGATO",p_legatodr:"LEGATO DR",p_trombone:"TROMBONE",
  p_concerto:"CONCERTO",p_reverse:"REVERSE",p_ppp:"PPP",p_etc:"기타 제품"
 };
-export type RecordDetail={owner?:string;team?:string;contract?:string;signed?:string;start?:string;end?:string;title?:string;body?:string;state?:string};
+export type RecordDetail={
+  salesperson?:string;organization?:string;entity?:string;orderClient?:string;
+  memberId?:string;billingMonth?:string;invoiceType?:string;claimType?:string;
+  owner?:string;team?:string;contract?:string;signed?:string;start?:string;end?:string;title?:string;body?:string;state?:string};
 export type ReviewSale={
   date:string;year:string;code:string;name:string;buyer:string;ref:string;
   reason:string;amount:number|null;product:number|null;maintenance:number|null;
   hasInventory:boolean;hasOrder:boolean;
 };
-export type Item={hasRecord?:boolean;saleRef?:string;detail?:RecordDetail;products?:string[];buyer?:string;maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
+export type Item={basis?:string;hasRecord?:boolean;saleRef?:string;detail?:RecordDetail;products?:string[];buyer?:string;maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
 export const norm=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/\s/g,"").replace(/^(주식회사|\(주\))|(?:주식회사|\(주\))$/g,"");
 export function yearOf(v:unknown){
  const y=String(v??"").match(/^(?:FY)?(20\d\d|\d\d)(?:\D|$)/i)?.[1];
@@ -101,11 +104,16 @@ export function parseCXMS(raw:string, directory:Partner[]){
    const date=str(sales?r.sls_dt:r.btndr_dt);
    const detail:RecordDetail={
      ...(!inventoryPartner&&p&&(p.mber_nm||p.dept_nm)?{owner:str(p.mber_nm),team:str(p.dept_nm)}:{}),
+     ...(sales?{memberId:str(r.mber_id),billingMonth:str(r.sls_bln_mm),invoiceType:str(r.txiv_pblcn_type_cd),claimType:str(r.sls_clm_se_vl)}
+       :{salesperson:str(r.ord_perf_slmn),organization:str(r.orgnz_nm),entity:str(r.btndr_mnbd_nm),
+         orderClient:r.ord_perf_slmn||r.orgnz_nm||r.btndr_mnbd_nm||r.btndr_ctrct_nm||r.cnsl_cn?str(r.client_nm):""}),
      contract:str(r.btndr_ctrct_nm),signed:str(r.ctrct_dt),start:str(r.ctrct_sdt),end:str(r.ctrct_edt),
      title:str(r.cnsl_ttl_nm),body:str(r.cnsl_cn),state:str(r.cnsl_stts)};
    rows.push({id,order,code,
+    ...(Object.values(detail).some(Boolean)?{detail}:{}),
     ...(sales?{buyer:str(r.client_nm),saleRef:saleRef(r),
-      ...(p&&!inventoryPartner?{products:Object.keys(productLabels).filter(k=>amount(p[k])).map(k=>productLabels[k])}:{})}:Object.values(detail).some(Boolean)?{detail}:{}),
+      basis:inventoryPartner?"인벤토리 계약업체":attached?"연결 수주":"매출처",
+      ...(p&&!inventoryPartner?{products:Object.keys(productLabels).filter(k=>amount(p[k])).map(k=>productLabels[k])}:{})}:{}),
     ...("amt_mnt" in r?{maintenance:amount(r.amt_mnt),goods:amount(r.amt_gds),service:amount(r.amt_svc)}:{}),
     businessType:str(r.inventory_type),name:str(p?.prjct_nm),client:str(p?.client_nm)||str(r.client_nm),year:yearOf(date),date,type:sales?"매출":"수주",
     stage:sales?"결재완료":"수주 등록",amount:amount(r.amt_total),product:amount(r.amt_prd),ref:[str(r.btndr_cd),sales?[str(r.sls_cd),str(r.btndr_sls_rnd)].filter(Boolean).join(" / "):""].filter(Boolean).join(" · "),cb:0,viola:0,cmp:0});

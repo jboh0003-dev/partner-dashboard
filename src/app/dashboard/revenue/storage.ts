@@ -28,14 +28,10 @@ export async function currentReport(adminId?:string,forDisplay=false): Promise<S
   if(!owner)delete report.review;
   // Only the uploader needs a presence flag. The text is read on explicit project expansion.
   if(forDisplay||!owner){
-    const keys=new Set<string>();
     for(const row of report.rows){
-      if(owner&&row.detail&&Object.values(row.detail).some(v=>v?.trim()))keys.add(JSON.stringify([row.id,row.code]));
-      delete row.detail;
       delete row.hasRecord;
-    }
-    if(keys.size)for(const row of report.rows){
-      if(keys.has(JSON.stringify([row.id,row.code])))row.hasRecord=true;
+      if(owner&&row.detail&&Object.values(row.detail).some(v=>v?.trim()))row.hasRecord=true;
+      delete row.detail;
     }
   }
   return {version:data.version_id,savedAt:data.saved_at,report};

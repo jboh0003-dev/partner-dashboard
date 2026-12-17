@@ -7,7 +7,7 @@ export function Setup({open=false}:{open?:boolean}) {
   const [copied,mark]=useState("");
   const [manual,show]=useState("");
   async function copy(details:boolean){
-    const command=baseCommand+(details?" --details":"");
+    const command=details?baseCommand.replace("Sync_v3","Sync_Details_v4"):baseCommand;
     try{
       await navigator.clipboard.writeText(command);
       mark(command);show("");
@@ -17,12 +17,12 @@ export function Setup({open=false}:{open?:boolean}) {
     <summary className="cursor-pointer text-base font-bold">회사 PC에서 CXMS 갱신</summary>
     <p className="mt-3 text-sm leading-6 text-slate-700">목동 VPN에 연결하고 아래 파일을 실행하세요. DB 비밀번호를 입력한 뒤 자동으로 열린 화면에서 확인번호 6자리를 입력하면 모든 사업이 한 번에 갱신됩니다.</p>
     <div className="mt-4 flex flex-wrap items-center gap-3">
-      <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white" href="/api/import/cxms/desktop?details=1" download="CXMS_Sync_Details.py"><Download size={16}/>영업 기록 포함 갱신 파일 받기</a>
+      <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white" href="/api/import/cxms/desktop?details=1" download="CXMS_Sync_Details_v4.py"><Download size={16}/>건별 상세 갱신 파일 받기 · v4</a>
       <button className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm font-semibold" onClick={()=>copy(true)}>
-        {copied.endsWith("--details")?<Check size={15}/>:<Copy size={15}/>}{copied.endsWith("--details")?"PowerShell에 붙여넣으세요":"기존 v3용 명령 복사"}
+        {copied.includes("Details_v4")?<Check size={15}/>:<Copy size={15}/>}{copied.includes("Details_v4")?"PowerShell에 붙여넣으세요":"상세 갱신 명령 복사"}
       </button>
     </div>
-    <p className="mt-2 text-xs leading-5 text-slate-600">영업 담당·부서, 계약명·기간, 등록된 제목·본문·상태를 실적과 함께 저장합니다. 상세 기록과 파트너 집계 외 매출은 갱신을 승인한 관리자만 볼 수 있습니다.</p>
+    <p className="mt-2 text-xs leading-5 text-slate-600">영업 담당·부서, 계약 정보, 수주 기록 원문·상태, 매출 사용자 ID·청구 정보를 실적과 함께 저장합니다. 상세 기록과 파트너 집계 외 매출은 갱신을 승인한 관리자만 볼 수 있습니다.</p>
     <details className="mt-3 text-sm">
       <summary className="cursor-pointer font-semibold text-slate-700">영업 기록 없이 실적만 갱신</summary>
       <p className="my-2 text-xs text-amber-800">실적만 갱신하면 저장된 영업 상세 기록도 다음 화면에서 사라집니다.</p>

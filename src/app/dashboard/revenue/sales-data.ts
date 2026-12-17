@@ -9,7 +9,7 @@ export function products(p:Project){
  return names.length?names.join(" + "):"제품 미확인";
 }
 export function salesRef(s:Item){
- return s.saleRef||s.ref.split(" · ").slice(1).join(" · ")||"—";
+ return s.saleRef||s.ref.split(" · ").slice(1).join(" · ")||(!s.order?s.ref:"")||"—";
 }
 export function missing(p:Project,s:Item){
  const order=!!s.order&&p.orders.some(o=>o.order===s.order);
@@ -31,7 +31,7 @@ export function analyze(projects:Project[],names:Map<string,string>,partner:stri
  for(const p of projects){
    if(partner&&p.id!==partner)continue;
    const label=products(p);
-   if(q&&![names.get(p.id)||"기존 파트너",p.name,p.client,p.code,mode==="솔루션"?label:"",...p.sales.flatMap(s=>[s.buyer||"",salesRef(s)])].some(x=>norm(x).includes(q)))continue;
+   if(q&&![names.get(p.id)||"기존 파트너",p.name,p.client,p.code,mode==="솔루션"?label:"",...p.sales.flatMap(s=>[s.buyer||"",s.order||"",salesRef(s)])].some(x=>norm(x).includes(q)))continue;
    const lines:Line[]=[];
    let possible=false;
    for(const item of p.sales){
