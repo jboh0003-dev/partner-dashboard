@@ -3,7 +3,7 @@ import {useState} from "react";
 import Link from "next/link";
 import {ArrowUpRight,ChevronDown,ChevronUp,TrendingUp,X} from "lucide-react";
 import {calculate,categories,type Category,type Overview} from "./revenue-series";
-import {MonthlyRevenueChart,won,delta} from "./monthly-revenue-chart";
+import {MonthlyRevenueChart,won} from "./monthly-revenue-chart";
 
 export function RevenueOverview({data}:{data:Overview}){
  const [category,setCategory]=useState<Category>("전체 매출");
@@ -20,7 +20,6 @@ export function RevenueOverview({data}:{data:Overview}){
  const visible=expanded?ranks:ranks.slice(0,6);
  const lastDay=new Date(Date.UTC(Number(year),current,0)).getUTCDate();
  const partial=Number(data.day.slice(-2))<lastDay&&!future;
- const changed=currentPoint.change;
  const card="min-w-0 rounded-2xl border border-slate-200/80 bg-white shadow-card";
  return <section aria-label="파트너 매출 현황" className="mb-5 space-y-3 text-slate-950">
    <header className="flex flex-wrap items-center justify-between gap-2">
@@ -52,14 +51,14 @@ export function RevenueOverview({data}:{data:Overview}){
          </div>
          <div className="flex flex-col justify-center gap-1 sm:border-l sm:border-slate-200 sm:pl-4 md:border-0 md:pl-0 lg:border-l lg:pl-4">
            <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-sm font-semibold text-slate-600">{current}월{partial?" 현재":""}</span><strong className="text-lg tracking-tight tabular-nums">{won(currentPoint.amount)}</strong></div>
-           <div className="flex flex-wrap gap-x-2 text-xs"><span className="text-slate-500">전월 전체 대비</span><b className={changed==null||changed===0?"text-slate-600":changed>0?"text-emerald-700":"text-rose-700"}>{delta(changed)}</b></div>
+           <span className="text-sm font-medium text-slate-600">매출 {currentPoint.count}건</span>
          </div>
        </div>
        <div className="flex-1">
-        <MonthlyRevenueChart key={category+partner+future} points={points} current={current} partial={partial}/>
+        <MonthlyRevenueChart key={category+partner+future} points={points} current={current} partial={partial} href={link} year={year}/>
        </div>
        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
-        <span>매출일 기준 · 미연결 매출 포함</span>
+        <span>결재완료 매출일 기준 · 미연결 매출 포함</span>
         {futureCount>0&&<label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
          <input type="checkbox" className="h-3.5 w-3.5 accent-blue-600" checked={future} onChange={e=>{include(e.target.checked);select("");expand(false)}}/>
          이후 매출일 포함{!partner&&" · "+futureCount+"건 "+won(later)}

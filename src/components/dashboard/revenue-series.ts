@@ -12,20 +12,19 @@ export function koreaDay(now:Date){
   return new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
 }
 
-// Only monthly aggregates cross the server/client boundary. December of the
-// preceding year provides January's comparison, never a contribution to YTD.
+// Only monthly aggregates for this year cross the server/client boundary.
 export function prepareOverview(rows:Item[],directory:Partner[],time:string,now=new Date()):Overview{
   const day=koreaDay(now), year=Number(day.slice(0,4));
   const collected=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(time));
   const ids=new Set<string>();
   const sales=rows.filter(s=>s.type==="매출"&&s.stage==="결재완료"&&
-    (s.date.startsWith(year+"-")||s.date.startsWith((year-1)+"-12-")));
+    s.date.startsWith(year+"-")&&/^20\d{2}-(0[1-9]|1[0-2])-/.test(s.date));
   function group(category:Category):Series{
     const buckets=new Map<string,Bucket>();
     let absent=0;
     const available=category!=="유지보수"||sales.some(s=>s.year===String(year)&&Object.hasOwn(s,"maintenance"));
     for(const s of sales){
-      const month=s.date.startsWith(year+"-")?Number(s.date.slice(5,7)):0;
+      const month=Number(s.date.slice(5,7));
       const amt=category==="전체 매출"?s.amount:category==="솔루션"?s.product:s.maintenance;
       if(amt==null){
         if(month&&(category==="전체 매출"||category==="유지보수"&&!Object.hasOwn(s,"maintenance")))absent++;
@@ -45,7 +44,7 @@ export function prepareOverview(rows:Item[],directory:Partner[],time:string,now=
   return {day,collected,series,names:directory.filter(p=>ids.has(p.id))};
 }
 
-export type Point={month:number;amount:number;count:number;total:number;change:number|null};
+export type Point={month:number;amount:number;count:number};
 export function calculate(series:Series,day:string,includeFuture:boolean,partner=""){
   const current=Number(day.slice(5,7));
   const end=includeFuture?12:current;
@@ -64,11 +63,10 @@ export function calculate(series:Series,day:string,includeFuture:boolean,partner
   }
   let total=0,count=0;
   const points:Point[]=[];
-  const prior=series.rows.some(b=>b.month===0);
   for(let i=1;i<=end;i++){
     const m=months[i];
     total+=m.amount;count+=m.count;
-    points.push({month:i,...m,total,change:i===1&&!prior?null:m.amount-months[i-1].amount});
+    points.push({month:i,...m});
   }
   const ranks=[...ranking.values()].sort((a,b)=>b.amount-a.amount||a.id.localeCompare(b.id));
   return {points,total,count,ranks,future,futureCount,current};

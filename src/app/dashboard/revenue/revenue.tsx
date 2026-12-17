@@ -18,15 +18,18 @@ const fmt=(n:number)=>n.toLocaleString("ko-KR",{maximumFractionDigits:3});
 const total=sumAmounts;
 const stamp=(time:string)=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(time));
 
-type Props={period:string;setPeriod:(s:string)=>void;through?:string;tracking?:boolean;initialCategory?:string;admin:boolean;directory:Partner[];snapshot:Snapshot|null;selected:string};
-export default function Revenue({admin,directory,snapshot,selected,initialCategory,tracking,through}:Omit<Props,"period"|"setPeriod">){
- const [period,setPeriod]=useState(()=>through?.slice(0,4)||thisYear());
+type Props={period:string;setPeriod:(s:string)=>void;through?:string;month?:string;tracking?:boolean;initialCategory?:string;admin:boolean;directory:Partner[];snapshot:Snapshot|null;selected:string};
+export default function Revenue({admin,directory,snapshot,selected,initialCategory,tracking,through,month}:Omit<Props,"period"|"setPeriod">){
+ const [period,setPeriod]=useState(()=>month?.slice(0,4)||through?.slice(0,4)||thisYear());
+ const [saleMonth,filterMonth]=useState(month||"");
  const [cutoff,limit]=useState(through||"");
  function removeLimit(){
-   if(!cutoff)return;
+   if(!cutoff&&!saleMonth)return;
+   filterMonth("");
    limit("");
    const url=new URL(window.location.href);
    url.searchParams.delete("through");
+   url.searchParams.delete("month");
    window.history.replaceState(null,"",url.pathname+url.search);
  }
  function changePeriod(v:string){removeLimit();setPeriod(v)}
@@ -53,7 +56,7 @@ export default function Revenue({admin,directory,snapshot,selected,initialCatego
     {["매출분석","사업 추적"].map((title,i)=><button key={title} className={"border-b-2 px-1 pb-3 "+(tracker===!!i?"border-slate-950 text-slate-950":"border-transparent text-slate-500")} aria-pressed={tracker===!!i} onClick={()=>{if(tracker!==!!i)changeView(!!i)}}>{title}</button>)}
    </nav>
    {tracker?<SavedRevenue period={period} setPeriod={changePeriod} initialCategory={tracking?initialCategory:"전체"} directory={directory} admin={admin} snapshot={snapshot} selected={picked} onPick={pick}/>:
-    <Sales through={cutoff} period={period} setPeriod={changePeriod} initialCategory={tracking?"솔루션":initialCategory} directory={directory} admin={admin} snapshot={snapshot} selected={picked} pick={pick}/>}
+    <Sales month={saleMonth} through={cutoff} period={period} setPeriod={changePeriod} initialCategory={tracking?"솔루션":initialCategory} directory={directory} admin={admin} snapshot={snapshot} selected={picked} pick={pick}/>}
  </div>;
 }
 
