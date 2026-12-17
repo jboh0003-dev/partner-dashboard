@@ -4,29 +4,32 @@ import {Check,Copy,Download,RefreshCw} from "lucide-react";
 
 const baseCommand='python "$env:USERPROFILE\\Downloads\\CXMS_Sync_v3.py"';
 export function Setup({open=false}:{open?:boolean}) {
-  const [copied,mark]=useState(false);
-  const [details,include]=useState(false);
-  const command=baseCommand+(details?" --details":"");
+  const [copied,mark]=useState("");
+  const [manual,show]=useState("");
+  async function copy(details:boolean){
+    const command=baseCommand+(details?" --details":"");
+    try{
+      await navigator.clipboard.writeText(command);
+      mark(command);show("");
+    }catch{mark("");show(command)}
+  }
   return <details open={open} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
     <summary className="cursor-pointer text-base font-bold">회사 PC에서 CXMS 갱신</summary>
-    <p className="mt-3 text-sm text-slate-600">목동 VPN에 접속한 뒤 실행하세요. 기존 v3가 있으면 다시 내려받을 필요가 없습니다. 파트너 집계 외 결재완료 매출도 원장에 저장되며, 갱신을 승인한 관리자만 해당 행을 볼 수 있습니다.</p>
-    <div className="my-4 flex flex-wrap items-center gap-3">
-      <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white" href="/api/import/cxms/desktop" download="CXMS_Sync_v3.py">
-        <Download size={16}/> 갱신 프로그램 v3 받기
-      </a>
-      <span className="text-sm text-slate-500">유지보수 매출과 등록 제품을 갱신하려면 v3를 다운로드 폴더에 한 번 저장하세요.</span>
-    </div>
-    <label className="mb-3 block cursor-pointer text-sm"><input type="checkbox" checked={details} onChange={e=>{include(e.target.checked);mark(false)}}/> 프로젝트 상세 포함
-      <span className="mt-1 block text-xs leading-5 text-slate-600">영업 담당·부서, 계약명·기간, CXMS 기록 제목·본문·상태를 함께 전송합니다. 저장을 승인한 관리자만 상세 기록을 볼 수 있습니다. 미선택 시 기존 상세도 다음 갱신에서 제외됩니다.</span>
-    </label>
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-100 p-3">
-      <code className="select-all break-all text-sm">{command}</code>
-      <button className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm font-semibold"
-        onClick={async()=>{try{await navigator.clipboard.writeText(command);mark(true)}catch{mark(false)}}}>
-        {copied?<Check size={15}/>:<Copy size={15}/>}{copied?"복사 완료":"PowerShell 명령 복사"}
+    <p className="mt-3 text-sm leading-6 text-slate-700">목동 VPN에 연결하고 아래 파일을 실행하세요. DB 비밀번호를 입력한 뒤 자동으로 열린 화면에서 확인번호 6자리를 입력하면 모든 사업이 한 번에 갱신됩니다.</p>
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white" href="/api/import/cxms/desktop?details=1" download="CXMS_Sync_Details.py"><Download size={16}/>영업 기록 포함 갱신 파일 받기</a>
+      <button className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm font-semibold" onClick={()=>copy(true)}>
+        {copied.endsWith("--details")?<Check size={15}/>:<Copy size={15}/>}{copied.endsWith("--details")?"PowerShell에 붙여넣으세요":"기존 v3용 명령 복사"}
       </button>
     </div>
-    <p className="mt-4 text-sm leading-6">PowerShell에 붙여넣고 실행한 뒤 CXMS DB 비밀번호를 입력하세요. 자동으로 열리는 이 사이트에서 PC에 표시된 확인번호 6자리를 입력하면 저장됩니다.</p>
+    <p className="mt-2 text-xs leading-5 text-slate-600">영업 담당·부서, 계약명·기간, 등록된 제목·본문·상태를 실적과 함께 저장합니다. 상세 기록과 파트너 집계 외 매출은 갱신을 승인한 관리자만 볼 수 있습니다.</p>
+    <details className="mt-3 text-sm">
+      <summary className="cursor-pointer font-semibold text-slate-700">영업 기록 없이 실적만 갱신</summary>
+      <p className="my-2 text-xs text-amber-800">실적만 갱신하면 저장된 영업 상세 기록도 다음 화면에서 사라집니다.</p>
+      <div className="flex flex-wrap gap-4"><a className="underline" href="/api/import/cxms/desktop" download="CXMS_Sync_v3.py">실적 갱신 파일 받기</a>
+      <button className="underline" onClick={()=>copy(false)}>{copied===baseCommand?"PowerShell에 붙여넣으세요":"실적 전용 명령 복사"}</button></div>
+    </details>
+    {manual&&<code className="mt-3 block select-all break-all rounded-lg bg-slate-100 p-3 text-sm">{manual}</code>}
   </details>;
 }
 

@@ -18,10 +18,25 @@ export async function partnerDirectory():Promise<Partner[]> {
   return data.map(p=>({id:String(p.id),name:String(p.company_name)}));
 }
 
-export async function currentReport(adminId?:string): Promise<Snapshot|null> {
+export async function currentReport(adminId?:string,forDisplay=false): Promise<Snapshot|null> {
   const {data,error}=await createAdminClient().from("partner_cxms_current")
     .select("version_id,saved_at,saved_by,report").eq("singleton",true).maybeSingle();
   if(error) throw Error("cxms_read_failed");
-  if(data&&(!adminId||data.saved_by!==adminId))delete data.report.review;
-  return data ? {version:data.version_id,savedAt:data.saved_at,report:data.report} : null;
+  if(!data)return null;
+  const report:Snapshot["report"]=data.report;
+  const owner=!!adminId&&data.saved_by===adminId;
+  if(!owner)delete report.review;
+  // Only the uploader needs a presence flag. The text is read on explicit project expansion.
+  if(forDisplay||!owner){
+    const keys=new Set<string>();
+    for(const row of report.rows){
+      if(owner&&row.detail&&Object.values(row.detail).some(v=>v?.trim()))keys.add(JSON.stringify([row.id,row.code]));
+      delete row.detail;
+      delete row.hasRecord;
+    }
+    if(keys.size)for(const row of report.rows){
+      if(keys.has(JSON.stringify([row.id,row.code])))row.hasRecord=true;
+    }
+  }
+  return {version:data.version_id,savedAt:data.saved_at,report};
 }

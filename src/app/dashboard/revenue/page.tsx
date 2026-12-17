@@ -11,18 +11,14 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
   if (!canViewRevenue(auth)) redirect("/dashboard");
   const params=await searchParams;
   try {
-    const [directory,snapshot]=await Promise.all([partnerDirectory(),currentReport(auth.role==="admin"?auth.user?.id:undefined)]);
+    const [directory,snapshot]=await Promise.all([partnerDirectory(),currentReport(auth.role==="admin"?auth.user?.id:undefined,true)]);
     if(typeof params.cxmsPc==="string" && /^[0-9a-f]{64}$/.test(params.cxmsPc)){
       return auth.isAdmin
         ? <Approve id={params.cxmsPc} version={snapshot?.version??null}/>
         : <p role="alert">관리자 계정으로 로그인한 뒤 PC에서 갱신해 주세요.</p>;
     }
     // Reconciliation totals include business outside the partner list. Only admins need these.
-    if(snapshot){
-      if(!auth.isAdmin)snapshot.report.checks=[];
-      // Fetch restricted CXMS text only for a single project on an explicit request.
-      for(const row of snapshot.report.rows)delete row.detail;
-    }
+    if(snapshot&&!auth.isAdmin)snapshot.report.checks=[];
     const selected=directory.some(p=>p.id===params.partner)?params.partner!:"";
     const initialCategory=params.business==="solution"?"솔루션":params.business==="maintenance"?"유지보수":params.business==="all"&&params.view!=="projects"?"전체 매출":"전체";
     return <Revenue key={(snapshot?.version??"empty")+selected+initialCategory+params.view} initialCategory={initialCategory} tracking={params.view==="projects"} admin={auth.role==="admin"}

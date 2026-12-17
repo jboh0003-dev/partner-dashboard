@@ -10,7 +10,7 @@ export type ReviewSale={
   reason:string;amount:number|null;product:number|null;maintenance:number|null;
   hasInventory:boolean;hasOrder:boolean;
 };
-export type Item={saleRef?:string;detail?:RecordDetail;products?:string[];buyer?:string;maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
+export type Item={hasRecord?:boolean;saleRef?:string;detail?:RecordDetail;products?:string[];buyer?:string;maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
 export const norm=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/\s/g,"").replace(/^(주식회사|\(주\))|(?:주식회사|\(주\))$/g,"");
 export function yearOf(v:unknown){
  const y=String(v??"").match(/^(?:FY)?(20\d\d|\d\d)(?:\D|$)/i)?.[1];
@@ -99,7 +99,9 @@ export function parseCXMS(raw:string, directory:Partner[]){
    accepted.add(r);
    if(!sales)orders.set(key,id);
    const date=str(sales?r.sls_dt:r.btndr_dt);
-   const detail:RecordDetail={contract:str(r.btndr_ctrct_nm),signed:str(r.ctrct_dt),start:str(r.ctrct_sdt),end:str(r.ctrct_edt),
+   const detail:RecordDetail={
+     ...(!inventoryPartner&&p&&(p.mber_nm||p.dept_nm)?{owner:str(p.mber_nm),team:str(p.dept_nm)}:{}),
+     contract:str(r.btndr_ctrct_nm),signed:str(r.ctrct_dt),start:str(r.ctrct_sdt),end:str(r.ctrct_edt),
      title:str(r.cnsl_ttl_nm),body:str(r.cnsl_cn),state:str(r.cnsl_stts)};
    rows.push({id,order,code,
     ...(sales?{buyer:str(r.client_nm),saleRef:saleRef(r),
