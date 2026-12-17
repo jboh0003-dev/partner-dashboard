@@ -38,7 +38,7 @@ export function PartnerCompositionSection({
           </Link>
         </div>
 
-        <div className="mt-3 grid gap-3 2xl:grid-cols-2">
+        <div className="mt-3 grid gap-3 xl:grid-cols-2">
           <CompositionCard title="등급별 구성" compact>
             {stats.gradeDist.length === 0 ? (
               <EmptyChart message="등급 데이터가 없습니다." compact />

@@ -15,14 +15,15 @@ const field="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-
 const muted="text-xs leading-5 text-slate-500";
 const stamp=(time:string)=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(time));
 const labels:Record<Mode,string>={"솔루션":"솔루션 매출","유지보수":"유지보수 매출","전체 매출":"전체 매출"};
-type Props={period:string;setPeriod:(s:string)=>void;initialCategory?:string;admin:boolean;directory:Partner[];snapshot:Snapshot;selected:string;pick:(v:string)=>void};
-export function Sales({period:year,setPeriod,initialCategory,admin,directory,snapshot,selected,pick}:Props){
+type Props={through?:string;period:string;setPeriod:(s:string)=>void;initialCategory?:string;admin:boolean;directory:Partner[];snapshot:Snapshot;selected:string;pick:(v:string)=>void};
+export function Sales({through,period:year,setPeriod,initialCategory,admin,directory,snapshot,selected,pick}:Props){
  const [mode,change]=useState<Mode>(initialCategory==="유지보수"||initialCategory==="전체 매출"?initialCategory:"솔루션");
  const [scope,setScope]=useState("전체"),[term,query]=useState(""),[product,choose]=useState("");
  const [focus,open]=useState(""),[sort,order]=useState("최근순"),[rank,by]=useState("파트너"),[ledger,showLedger]=useState(""),[sync,showSync]=useState(false);
- const projects=useMemo(()=>buildProjects(snapshot.report.rows),[snapshot.report.rows]);
+ const allProjects=useMemo(()=>buildProjects(snapshot.report.rows),[snapshot.report.rows]);
+ const projects=useMemo(()=>through?allProjects.map(p=>({...p,sales:p.sales.filter(s=>s.date&&s.date.slice(0,10)<=through)})):allProjects,[allProjects,through]);
  const names=useMemo(()=>new Map(directory.map(d=>[d.id,d.name])),[directory]);
- const years=[...new Set(projects.flatMap(p=>p.sales.map(s=>s.year)))];
+ const years=[...new Set(allProjects.flatMap(p=>p.sales.map(s=>s.year)))];
  const seen=new Set(projects.filter(p=>p.sales.length).map(p=>p.id));
  const available=directory.filter(d=>seen.has(d.id));
  const get=(m:Mode,which:string)=>analyze(projects,names,selected,year,m,which,term);
@@ -63,7 +64,7 @@ export function Sales({period:year,setPeriod,initialCategory,admin,directory,sna
     ...shown.flatMap(g=>g.lines.map(({item:s,value})=>[title(g.p.id),g.p.name,g.p.code,g.p.client,s.buyer,s.date,salesRef(s),mode==="솔루션"?g.label:"",missing(g.p,s)||"연결 완료",value]))],
     "Partner_Connect_"+heading+"_"+year);
  }
- if(admin&&ledger)return <Ledger snapshot={snapshot} projects={projects} names={names} period={ledger==="review"?"전체":year} reviewOnly={ledger==="review"} close={()=>showLedger("")}/>;
+ if(admin&&ledger)return <Ledger snapshot={snapshot} projects={allProjects} names={names} period={ledger==="review"?"전체":year} reviewOnly={ledger==="review"} close={()=>showLedger("")}/>;
  return <main className="min-w-0 space-y-4 pb-12 text-slate-950">
   <header className="flex flex-wrap items-center justify-between gap-3">
    <div className="flex flex-wrap items-center gap-3">
@@ -80,6 +81,7 @@ export function Sales({period:year,setPeriod,initialCategory,admin,directory,sna
   {admin&&sync&&<div className="space-y-2"><Setup open/><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white">저장해 둔 CXMS 파일로 갱신<ImportButton snapshot={snapshot}/></div></div>}
   <div className="flex flex-wrap items-center gap-2">
     <Period years={years} value={year} change={v=>{setPeriod(v);clear()}}/>
+    {through&&<button className="flex items-center gap-2 rounded-lg bg-blue-100 px-3 py-2 text-sm font-bold text-blue-900" onClick={()=>{setPeriod(year);clear()}} aria-label="매출 기준일 해제">{through.replaceAll("-",".")}까지<X size={15}/></button>}
     <select aria-label="파트너 선택" className={field+" h-11 max-w-full sm:w-52"} value={selected} onChange={e=>partner(e.target.value)}>
       <option value="">전체 파트너</option>
       <optgroup label="매출 이력 있음">{available.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>

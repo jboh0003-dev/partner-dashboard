@@ -26,7 +26,7 @@ const ACTIONS = [
   {
     href: "/dashboard/revenue",
     title: "매출분석",
-    description: "파트너별 영업기회·수주·매출 조회",
+    description: "파트너별 매출과 사업 이력 조회",
     icon: TrendingUp,
     iconClass: "bg-amber-50 text-amber-700 ring-amber-100"
   }
@@ -40,7 +40,7 @@ export function DashboardQuickActions() {
         <span className="text-[11px] font-medium text-slate-400">자주 쓰는 메뉴</span>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {ACTIONS.map((action) => {
           const Icon = action.icon;
           return (
@@ -48,7 +48,7 @@ export function DashboardQuickActions() {
               key={action.href}
               href={action.href}
               prefetch={false}
-              className="group flex min-h-[104px] items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/45 p-3.5 transition hover:-translate-y-0.5 hover:border-okestro-200 hover:bg-white hover:shadow-sm"
+              className="group flex min-h-[78px] items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/45 p-3.5 transition hover:-translate-y-0.5 hover:border-okestro-200 hover:bg-white hover:shadow-sm"
             >
               <span
                 className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${action.iconClass}`}
