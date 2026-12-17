@@ -19,25 +19,23 @@ const total=sumAmounts;
 const stamp=(time:string)=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(time));
 
 type Props={target?:{key:string;ref:string};period:string;setPeriod:(s:string)=>void;through?:string;month?:string;tracking?:boolean;initialCategory?:string;admin:boolean;directory:Partner[];snapshot:Snapshot|null;selected:string};
-export default function Revenue({admin,directory,snapshot,selected,initialCategory,tracking,through,month,target}:Omit<Props,"period"|"setPeriod">){
+export default function Revenue({today,admin,directory,snapshot,selected,initialCategory,tracking,through,month,target}:Omit<Props,"period"|"setPeriod">&{today:string}){
  const [period,setPeriod]=useState(()=>month?.slice(0,4)||through?.slice(0,4)||thisYear());
  const [saleMonth,filterMonth]=useState(month||"");
  const [cutoff,limit]=useState(through||"");
- function removeLimit(){
-   if(!cutoff&&!saleMonth)return;
+ function changePeriod(v:string,future=false){
    filterMonth("");
-   limit("");
+   limit(!future&&v===today.slice(0,4)?today:"");
+   setPeriod(v);
    const url=new URL(window.location.href);
-   url.searchParams.delete("through");
-   url.searchParams.delete("month");
-   url.searchParams.delete("project");url.searchParams.delete("sale");
+   for(const key of ["through","month","project","sale","future"])url.searchParams.delete(key);
+   if(future)url.searchParams.set("future","1");
    window.history.replaceState(null,"",url.pathname+url.search);
  }
- function changePeriod(v:string){removeLimit();setPeriod(v)}
  const [tracker,track]=useState(!!tracking);
  const [picked,pick]=useState(selected);
  function changeView(projects:boolean){
-   track(projects);removeLimit();
+   track(projects);changePeriod(period);
    const url=new URL(window.location.href);
    if(projects)url.searchParams.set("view","projects");else url.searchParams.delete("view");
    if(picked)url.searchParams.set("partner",picked);else url.searchParams.delete("partner");
@@ -57,7 +55,7 @@ export default function Revenue({admin,directory,snapshot,selected,initialCatego
     {["매출분석","사업 추적"].map((title,i)=><button key={title} className={"border-b-2 px-1 pb-3 "+(tracker===!!i?"border-slate-950 text-slate-950":"border-transparent text-slate-500")} aria-pressed={tracker===!!i} onClick={()=>{if(tracker!==!!i)changeView(!!i)}}>{title}</button>)}
    </nav>
    {tracker?<SavedRevenue period={period} setPeriod={changePeriod} initialCategory={tracking?initialCategory:"전체"} directory={directory} admin={admin} snapshot={snapshot} selected={picked} onPick={pick}/>:
-    <Sales target={target} month={saleMonth} through={cutoff} period={period} setPeriod={changePeriod} initialCategory={tracking?"솔루션":initialCategory} directory={directory} admin={admin} snapshot={snapshot} selected={picked} pick={pick}/>}
+    <Sales today={today} target={target} month={saleMonth} through={cutoff} period={period} setPeriod={changePeriod} initialCategory={tracking?"전체 매출":initialCategory} directory={directory} admin={admin} snapshot={snapshot} selected={picked} pick={pick}/>}
  </div>;
 }
 

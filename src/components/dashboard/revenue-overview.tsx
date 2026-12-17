@@ -15,9 +15,10 @@ export function RevenueOverview({data}:{data:Overview}){
  const year=data.day.slice(0,4), cutoff=data.day.replaceAll("-",".");
  const title=(id:string)=>names.get(id)||"기존 파트너";
  const mode=category==="전체 매출"?"all":category==="솔루션"?"solution":"maintenance";
- const link="/dashboard/revenue?business="+mode+(future?"":"&through="+data.day)+(partner&&names.has(partner)?"&partner="+encodeURIComponent(partner):"");
+ const link="/dashboard/revenue?business="+mode+(future?"&future=1":"&through="+data.day)+(partner&&names.has(partner)?"&partner="+encodeURIComponent(partner):"");
  const max=Math.max(1,...ranks.map(p=>Math.abs(p.amount)));
- const visible=expanded?ranks:ranks.slice(0,6);
+ const position=ranks.findIndex(r=>r.id===partner);
+ const visible=expanded?ranks:position>=6?[...ranks.slice(0,5),ranks[position]]:ranks.slice(0,6);
  const lastDay=new Date(Date.UTC(Number(year),current,0)).getUTCDate();
  const partial=Number(data.day.slice(-2))<lastDay&&!future;
  const card="min-w-0 rounded-2xl border border-slate-200/80 bg-white shadow-card";
@@ -30,7 +31,7 @@ export function RevenueOverview({data}:{data:Overview}){
     <div className="flex flex-wrap items-center gap-2">
       <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-white p-1">
         {categories.filter(c=>data.series[c].available).map(c=><button key={c} aria-pressed={category===c}
-          onClick={()=>{setCategory(c);select("");expand(false);include(false)}}
+          onClick={()=>{setCategory(c)}}
           className={"rounded-lg px-3 py-1.5 text-sm font-bold "+(category===c?"bg-slate-950 text-white":"text-slate-600 hover:bg-slate-100")}>{c}</button>)}
       </div>
       <Link prefetch={false} className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50" href={link}>매출 상세<ArrowUpRight size={16}/></Link>
@@ -59,8 +60,8 @@ export function RevenueOverview({data}:{data:Overview}){
        </div>
        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
         <span>결재완료 매출일 기준 · 미연결 매출 포함</span>
-        {futureCount>0&&<label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
-         <input type="checkbox" className="h-3.5 w-3.5 accent-blue-600" checked={future} onChange={e=>{include(e.target.checked);select("");expand(false)}}/>
+        {(future||futureCount>0)&&<label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
+         <input type="checkbox" className="h-3.5 w-3.5 accent-blue-600" checked={future} onChange={e=>{include(e.target.checked)}}/>
          이후 매출일 포함{!partner&&" · "+futureCount+"건 "+won(later)}
         </label>}
        </div>
@@ -73,7 +74,8 @@ export function RevenueOverview({data}:{data:Overview}){
        <p className="mt-1 text-xs text-slate-500">파트너를 선택하면 월별 매출이 바뀝니다.</p>
        {!ranks.length?<p className="my-auto py-8 text-center text-sm text-slate-500">해당 기간의 매출이 없습니다.</p>:
         <ol className={"mt-3 flex flex-1 flex-col "+(expanded?"max-h-[422px] overflow-y-auto":"")}>
-         {visible.map(({id,amount,count},i)=>{
+         {visible.map(({id,amount,count},index)=>{
+           const i=id===partner?position:index;
            const active=id===partner;
            return <li key={id} className="flex min-h-[60px] flex-1 items-center border-b border-slate-100 last:border-0">
             <button onClick={()=>select(active?"":id)} aria-pressed={active}

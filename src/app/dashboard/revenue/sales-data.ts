@@ -2,7 +2,7 @@ import {norm,type Item} from "./model";
 import {hasBreakdown,type Project} from "./projects";
 
 export type Mode="솔루션"|"유지보수"|"전체 매출";
-export const modes:Mode[]=["솔루션","유지보수","전체 매출"];
+export const modes:Mode[]=["전체 매출","솔루션","유지보수"];
 export function products(p:Project){
  const r=p.inventory;
  const names=r?.products??p.sales.find(x=>x.products)?.products??[r?.cb?"CONTRABASS":"",r?.viola?"VIOLA":"",r?.cmp?"CMP":""].filter(Boolean);

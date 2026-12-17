@@ -52,7 +52,10 @@ export function calculate(series:Series,day:string,includeFuture:boolean,partner
   const ranking=new Map<string,{id:string;amount:number;count:number}>();
   let future=0,futureCount=0;
   for(const b of series.rows){
-    if(b.future){future+=b.amount;futureCount+=b.count;if(!includeFuture)continue}
+    if(b.future){
+      if(!partner||partner===b.id){future+=b.amount;futureCount+=b.count}
+      if(!includeFuture)continue;
+    }
     if(b.month){
       const r=ranking.get(b.id)??{id:b.id,amount:0,count:0};
       r.amount+=b.amount;r.count+=b.count;
