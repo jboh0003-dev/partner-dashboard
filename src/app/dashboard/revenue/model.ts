@@ -8,7 +8,7 @@ export type RecordDetail={
   salesperson?:string;organization?:string;entity?:string;orderClient?:string;
   memberId?:string;billingMonth?:string;invoiceType?:string;claimType?:string;
   owner?:string;team?:string;contract?:string;signed?:string;start?:string;end?:string;title?:string;body?:string;state?:string};
-export type ReviewSale={
+export type ReviewSale={order?:string;goods?:number|null;service?:number|null;
   date:string;year:string;code:string;name:string;buyer:string;ref:string;
   reason:string;amount:number|null;product:number|null;maintenance:number|null;
   hasInventory:boolean;hasOrder:boolean;
@@ -62,7 +62,7 @@ export function parseCXMS(raw:string, directory:Partner[]){
  const saleRef=(r:RecordRow)=>[str(r.sls_cd),str(r.btndr_sls_rnd)].filter(Boolean).join(" / ");
  function hold(r:RecordRow,reason:string){
    const code=str(r.prjct_cd),p=projects.get(code);
-   review.push({date:str(r.sls_dt),year:yearOf(r.sls_dt),code,name:str(p?.prjct_nm),buyer:str(r.client_nm),
+   review.push({order:str(r.btndr_cd),goods:amount(r.amt_gds),service:amount(r.amt_svc),date:str(r.sls_dt),year:yearOf(r.sls_dt),code,name:str(p?.prjct_nm),buyer:str(r.client_nm),
      ref:saleRef(r),reason,amount:amount(r.amt_total),product:amount(r.amt_prd),maintenance:amount(r.amt_mnt),
      hasInventory:!!p,hasOrder:orderRefs.has(JSON.stringify([code,str(r.btndr_cd)]))});
  }

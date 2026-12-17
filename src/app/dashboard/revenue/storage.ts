@@ -24,6 +24,7 @@ export async function currentReport(adminId?:string,forDisplay=false): Promise<S
   if(error) throw Error("cxms_read_failed");
   if(!data)return null;
   const report:Snapshot["report"]=data.report;
+  if(forDisplay||!adminId)await applyDecisions(report);
   const owner=!!adminId&&data.saved_by===adminId;
   if(!owner)delete report.review;
   // Only the uploader needs a presence flag. The text is read on explicit project expansion.
@@ -35,4 +36,16 @@ export async function currentReport(adminId?:string,forDisplay=false): Promise<S
     }
   }
   return {version:data.version_id,savedAt:data.saved_at,report};
+}
+
+import {reconcile,type Saved} from "./decisions";
+export async function applyDecisions(report:Snapshot["report"]){
+ const db=createAdminClient(),saved:Saved[]=[];
+ for(let start=0;;start+=500){
+   const {data,error}=await db.from("partner_cxms_decisions").select("sale_key,revision,decision,edited_at").order("sale_key").order("revision").range(start,start+499);
+   if(error)throw Error("decision_read_failed");
+   saved.push(...data);
+   if(data.length<500)break;
+ }
+ return reconcile(report,saved,saved.length?new Set((await partnerDirectory()).map(p=>p.id)):undefined);
 }

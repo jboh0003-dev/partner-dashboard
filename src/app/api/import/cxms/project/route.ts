@@ -1,3 +1,4 @@
+import {applyDecisions} from "@/app/dashboard/revenue/storage";
 import {requireAdmin} from "@/lib/auth/require-admin";
 import {createAdminClient} from "@/lib/supabase/admin";
 import type {Item} from "@/app/dashboard/revenue/model";
@@ -17,6 +18,7 @@ export async function POST(req:Request){
   if(error)return reply(503);
   if(!data)return reply(403);
   if(data.version_id!==body.version)return reply(409);
+  await applyDecisions(data.report);
   const rows=(data.report.rows as Item[]).filter(r=>r.code===body.code&&r.id===body.partner);
   const scoped=body.ref!==undefined||body.order!==undefined;
   if(scoped){
