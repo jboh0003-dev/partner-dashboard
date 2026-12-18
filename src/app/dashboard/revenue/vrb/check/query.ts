@@ -55,7 +55,7 @@ export async function batch(pos:number):Promise<{next:number;msg:string}>{
  const pics:any[]=[];
  const ids=new Set<string>();
  for(const group of [v.biz,v.pfls].flat()){
- const id=group?.bfrVrbIdntfNo??group?.vrbIdntfNo;
+ const id=group?.bfrVrbIdntfNo||group?.vrbIdntfNo;
  if(id)ids.add(String(id));
  }
  for(const id of [...ids].slice(0,2)){

@@ -90,17 +90,17 @@ export async function detail(c:Config,no:string){
 export async function collect(c:Config,progress:(page:number,count:number)=>Promise<void>){
  const seen=new Set<string>(),pages=new Set<string>(),rows:Row[]=[];
  let duplicates=0;
- for(let page=1;page<=200;page++){
- if(page===1||page%5===0)await progress(page,rows.length);
- const response=await request(c.list,c.listKey,{page:String(page),pageSize:"100",usePagination:"true"},"목록 "+page+"쪽");
+ for(let page=0;page<=200;page++){
+ if(page%5===0)await progress(page+1,rows.length);
+ const response=await request(c.list,c.listKey,{page:String(page),pageSize:"100",usePagination:"true"},"목록 "+(page+1)+"쪽");
  const a=Array.isArray(response)?response:response?.content;
- if(!Array.isArray(a))throw new Issue("목록 "+page+"쪽 · "+(response==null?"content 비어 있음":"목록 형식 불일치"));
+ if(!Array.isArray(a))throw new Issue("목록 "+(page+1)+"쪽 · "+(response==null?"content 비어 있음":"목록 형식 불일치"));
  if(!a.length&&rows.length)return {rows,duplicates};
  if(!a.length)throw new Issue("목록 0건 · 기존 자료 유지");
  const signature=JSON.stringify(a.map(r=>r?.vrbNo));
  if(pages.has(signature)){
    const full=await request(c.list,c.listKey,{usePagination:"false"},"전체 목록");
-   if(!Array.isArray(full?.content)||full.content.length<=rows.length||full.last===false||full.totalPages>1)throw new Issue("목록 "+page+"쪽 · 페이지 반복, 전체 건수 확인 불가");
+   if(!Array.isArray(full?.content)||full.content.length<=rows.length||full.last===false||full.totalPages>1)throw new Issue("목록 "+(page+1)+"쪽 · 페이지 반복, 전체 건수 확인 불가");
    const ids=new Set(full.content.map((r:{vrbNo?:string})=>str(r?.vrbNo)));
    if(rows.some(r=>!ids.has(r.no)))throw new Issue("전체 목록과 페이지 번호 불일치");
    a.splice(0,a.length,...full.content);
@@ -109,13 +109,13 @@ export async function collect(c:Config,progress:(page:number,count:number)=>Prom
  pages.add(signature);
  for(const r of a){
  const no=str(r?.vrbNo);
- if(!no)throw new Issue("목록 "+page+"쪽 · VRB번호 누락");
+ if(!no)throw new Issue("목록 "+(page+1)+"쪽 · VRB번호 누락");
  const row={no,code:str(r.prjctCd),name:str(r.prjctNm),client:str(r.clientNm),biz:str(r.bizMtgPrgrsSttsNm),cost:str(r.pflsMtgPrgrsSttsNm??r.pflsMtgPrgrsSttsCd),type:str(r.vrbBizTypeNm)};
  const fingerprint=JSON.stringify(row);
  if(seen.has(fingerprint)){duplicates++;continue}
  seen.add(fingerprint);rows.push(row);
  }
- if(response.last===true||response.last===undefined&&response.totalPages===page&&response.number===undefined)return {rows,duplicates};
+ if(response.last===true||response.last===undefined&&response.totalPages===page+1&&response.number===undefined)return {rows,duplicates};
  }
  throw new Issue("페이지 한도 초과 · 기존 자료 유지");
 }
