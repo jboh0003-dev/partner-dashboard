@@ -85,7 +85,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
     <span className={muted}>CXMS 결재완료 · {stamp(snapshot.report.time)} 기준</span>
    </div>
    <div className="flex flex-wrap items-center gap-2">
-    {admin&&<><Link className={field+" bg-blue-50 text-blue-800"} href="/dashboard/revenue/raw">원본 매출 · 연결 관리</Link><button className={field+" flex items-center gap-2"} onClick={()=>showLedger("all")}><BookOpen size={16}/>매출 원장</button>
+    {admin&&<><Link className={field} href="/dashboard/revenue/vrb">VRB 연동</Link><Link className={field+" bg-blue-50 text-blue-800"} href="/dashboard/revenue/raw">원본 매출 · 연결 관리</Link><button className={field+" flex items-center gap-2"} onClick={()=>showLedger("all")}><BookOpen size={16}/>매출 원장</button>
     <button className={field+" flex items-center gap-2"} aria-expanded={sync} onClick={()=>showSync(!sync)}><RefreshCw size={15}/>갱신</button></>}
     <button className={field+" flex items-center gap-2"} onClick={download} disabled={!lines.length}><Download size={16}/>CSV</button>
    </div>
