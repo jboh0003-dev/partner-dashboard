@@ -9,10 +9,10 @@ export const maxDuration=60;
 export default async function Page(){
  const auth=await requireAdmin();
  if(!auth.ok||auth.role!=="admin"||!auth.userId)redirect("/dashboard");
- const {data,error}=await createAdminClient().from("partner_vrb_sync").select("records,synced_at").eq("owner_id",auth.userId).maybeSingle();
+ const {data,error}=await createAdminClient().from("partner_vrb_sync").select("records,synced_at,diagnostic,attempt_at").eq("owner_id",auth.userId).maybeSingle();
  if(error)return <p>VRB 저장소를 열 수 없습니다.</p>;
  const groups=new Map<string,{code:string;names:string[];expected:number|null;sales:number|null}>();
- if(data){
+ if(data?.records?.rows?.length){
  const [snapshot,directory]=await Promise.all([currentReport(auth.userId,true),partnerDirectory()]);
  const names=new Map(directory.map(d=>[d.id,d.name])),today=koreaDay(new Date());
  for(const r of snapshot?.report.rows||[]){
@@ -24,5 +24,5 @@ export default async function Page(){
  groups.set(r.code,g);
  }
  }
- return <Panel rows={data?.records.rows||[]} fields={data?.records.fields||[]} time={data?.synced_at||""} groups={[...groups.values()]}/>;
+ return <Panel connected={!!data} diagnostic={data?.diagnostic||""} attempted={data?.attempt_at||""} rows={data?.records.rows||[]} fields={data?.records.fields||[]} time={data?.records?.rows?.length?data.synced_at:""} groups={[...groups.values()]}/>;
 }

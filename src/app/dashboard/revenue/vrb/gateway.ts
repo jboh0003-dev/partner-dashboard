@@ -16,15 +16,27 @@ export function decrypt(id:string,sealed:string):Config{
  cipher.setAuthTag(b.subarray(12,28));
  return JSON.parse(Buffer.concat([cipher.update(b.subarray(28)),cipher.final()]).toString());
 }
+export function valid(c:Config){
+ return [c.list,c.detail].every(url=>/^https:\/\/meta-api\.okestro\.com\/openapi\/api\/v1\/[a-zA-Z0-9_-]{1,100}\/invoke$/.test(url))&&c.list!==c.detail&&[c.listKey,c.detailKey].every(t=>/^[!-~]{1,512}$/.test(t));
+}
 async function request(url:string,token:string,q:Record<string,string>,step:string){
  if(!/^https:\/\/meta-api\.okestro\.com\/openapi\/api\/v1\/[a-zA-Z0-9_-]{1,100}\/invoke$/.test(url)||!/^\S{1,512}$/.test(token))throw new Issue(step+" 호출 주소와 인증키를 확인하세요.");
  let res:Response;
  try{
  res=await fetch(url+"?"+new URLSearchParams(q).toString().replaceAll("%2F","/"),{method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000),
  headers:{"Content-Type":"application/json","X-Api-Token":token},body:'{"pathParams":{}}'});
- }catch{throw new Issue(step+" API에 서버가 연결되지 않았습니다. 사내망 전용 여부와 서버 접근 허용 범위를 확인하세요.")}
+ }catch(e){
+ const err=e as {name?:string;cause?:{code?:string}};
+ const code=err?.cause?.code||"";
+ const why=err?.name==="TimeoutError"||code.includes("TIMEOUT")?"응답 시간 초과":
+ ["ENOTFOUND","EAI_AGAIN"].includes(code)?"DNS 조회 실패":
+ /CERT|TLS|SSL/.test(code)?"TLS 인증서 오류":
+ code==="ECONNREFUSED"?"연결 거부":"연결 실패";
+ throw new Issue(step+" · "+why);
+ }
  if(!res.ok)throw new Issue(step+" HTTP "+res.status+([401,403].includes(res.status)?" · 인증키와 접근 권한을 확인하세요.":" · 호출 주소와 요청 조건을 확인하세요."));
- const json=await res.json().catch(()=>null);
+ if(res.redirected)throw new Issue(step+" · 리디렉션");
+ const json=await res.json().catch(()=>{throw new Issue(step+" · JSON 형식 오류")});
  if(!json||!("content" in Object(json)))throw new Issue(step+" 응답에 content가 없습니다.");
  return json.content;
 }
@@ -34,22 +46,28 @@ export async function detail(c:Config,no:string){
  if(!obj||typeof obj!=="object"||Array.isArray(obj)||!Object.keys(obj).length||obj.vrbNo&&str(obj.vrbNo)!==no)throw new Issue("기본 정보를 확인할 수 없습니다. 정보조회(전체) 주소와 키를 확인하세요.");
  return Object.keys(obj).filter(k=>/^[a-zA-Z][a-zA-Z0-9_]{0,75}$/.test(k)).sort();
 }
-export async function collect(c:Config){
- if(c.list===c.detail)throw new Issue("목록조회와 정보조회 주소를 각각 입력하세요.");
- const seen=new Set<string>(),rows:Row[]=[];
- let fields:string[]=[];
+export async function collect(c:Config,progress:(page:number,count:number)=>Promise<void>){
+ const seen=new Set<string>(),pages=new Set<string>(),rows:Row[]=[];
+ let duplicates=0;
  for(let page=1;page<=200;page++){
- const a=await request(c.list,c.listKey,{page:String(page),pageSize:"100",usePagination:"true"},"목록");
- if(!Array.isArray(a))throw new Issue("목록 응답 형식을 확인하세요.");
- if(!a.length&&rows.length)return {rows,fields};
- if(!a.length)throw new Issue("목록이 비어 있어 저장하지 않았습니다.");
+ if(page===1||page%5===0)await progress(page,rows.length);
+ const response=await request(c.list,c.listKey,{page:String(page),pageSize:"100",usePagination:"true"},"목록 "+page+"쪽");
+ const a=Array.isArray(response)?response:response?.content;
+ if(!Array.isArray(a))throw new Issue("목록 "+page+"쪽 · "+(response==null?"content 비어 있음":"목록 형식 불일치"));
+ if(!a.length&&rows.length)return {rows,duplicates};
+ if(!a.length)throw new Issue("목록 0건 · 기존 자료 유지");
+ const signature=JSON.stringify(a.map(r=>r?.vrbNo));
+ if(pages.has(signature))throw new Issue("목록 "+page+"쪽 · 이전 페이지 반복, 기존 자료 유지");
+ pages.add(signature);
  for(const r of a){
  const no=str(r?.vrbNo);
- if(!no||seen.has(no))throw new Issue("번호 누락 또는 페이지 중복이 있어 기존 자료를 유지했습니다.");
- seen.add(no);
- rows.push({no,code:str(r.prjctCd),name:str(r.prjctNm),client:str(r.clientNm),biz:str(r.bizMtgPrgrsSttsNm),cost:str(r.pflsMtgPrgrsSttsNm??r.pflsMtgPrgrsSttsCd),type:str(r.vrbBizTypeNm)});
+ if(!no)throw new Issue("목록 "+page+"쪽 · VRB번호 누락");
+ const row={no,code:str(r.prjctCd),name:str(r.prjctNm),client:str(r.clientNm),biz:str(r.bizMtgPrgrsSttsNm),cost:str(r.pflsMtgPrgrsSttsNm??r.pflsMtgPrgrsSttsCd),type:str(r.vrbBizTypeNm)};
+ const fingerprint=JSON.stringify(row);
+ if(seen.has(fingerprint)){duplicates++;continue}
+ seen.add(fingerprint);rows.push(row);
  }
- if(page===1)fields=await detail(c,rows[0].no);
+ if(response.last===true||response.last===undefined&&Array.isArray(response.content)&&response.totalPages===page)return {rows,duplicates};
  }
- throw new Issue("페이지 한도를 초과해 갱신을 중단했습니다.");
+ throw new Issue("페이지 한도 초과 · 기존 자료 유지");
 }
