@@ -19,7 +19,7 @@ export function decrypt(id:string,sealed:string):Config{
 export function valid(c:Config){
  return [c.list,c.detail].every(url=>/^https:\/\/meta-api\.okestro\.com\/openapi\/api\/v1\/[a-zA-Z0-9_-]{1,100}\/invoke$/.test(url))&&c.list!==c.detail&&[c.listKey,c.detailKey].every(t=>/^[!-~]{1,512}$/.test(t));
 }
-async function request(url:string,token:string,q:Record<string,string>,step:string){
+export async function request(url:string,token:string,q:Record<string,string>,step:string){
  if(!/^https:\/\/meta-api\.okestro\.com\/openapi\/api\/v1\/[a-zA-Z0-9_-]{1,100}\/invoke$/.test(url)||!/^\S{1,512}$/.test(token))throw new Issue(step+" 호출 주소와 인증키를 확인하세요.");
  let res:Response;
  try{
@@ -37,7 +37,7 @@ async function request(url:string,token:string,q:Record<string,string>,step:stri
  if(!res.ok)throw new Issue(step+" HTTP "+res.status+([401,403].includes(res.status)?" · 인증키와 접근 권한을 확인하세요.":" · 호출 주소와 요청 조건을 확인하세요."));
  if(res.redirected)throw new Issue(step+" · 리디렉션");
  const json=await res.json().catch(()=>{throw new Issue(step+" · JSON 형식 오류")});
- return unpack(json,step,q.vrbNo);
+ return q.subPath==="pic/list"?json:unpack(json,step,q.vrbNo);
 }
 
 function shape(value:unknown):string{
