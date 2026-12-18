@@ -37,8 +37,49 @@ async function request(url:string,token:string,q:Record<string,string>,step:stri
  if(!res.ok)throw new Issue(step+" HTTP "+res.status+([401,403].includes(res.status)?" · 인증키와 접근 권한을 확인하세요.":" · 호출 주소와 요청 조건을 확인하세요."));
  if(res.redirected)throw new Issue(step+" · 리디렉션");
  const json=await res.json().catch(()=>{throw new Issue(step+" · JSON 형식 오류")});
- if(!json||!("content" in Object(json)))throw new Issue(step+" 응답에 content가 없습니다.");
- return json.content;
+ return unpack(json,step,q.vrbNo);
+}
+
+function shape(value:unknown):string{
+ if(Array.isArray(value))return "array";
+ if(!value||typeof value!=="object")return value===null?"null":typeof value;
+ return Object.keys(value).filter(k=>/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(k)).slice(0,10).join(",")||"object";
+}
+export function unpack(input:unknown,step:string,no?:string){
+ const traces=new Set<string>();
+ const wrappers=["content","data","result","body","response","payload","resultData","returnData","items","list","rows","records","values","value","output","dataList","resultList","vrbList"];
+ function read(v:unknown,depth:number,meta:{last?:boolean;totalPages?:number}):any{
+   if(depth>7)return;
+   if(typeof v==="string"&&/^[\s]*[\[\{]/.test(v)){
+     let parsed;try{parsed=JSON.parse(v)}catch{return}
+     return read(parsed,depth+1,meta);
+   }
+   if(traces.size<4)traces.add(shape(v));
+   if(Array.isArray(v)){
+     if(!no&&(!v.length||v.some(r=>r&&typeof r==="object"&&"vrbNo" in r)))return {...meta,content:v};
+     if(v.length===1)return read(v[0],depth+1,meta);
+     return;
+   }
+   if(!v||typeof v!=="object")return;
+   const o=v as Record<string,unknown>;
+   const status=[o.statusCode,o.status,o.code,o.resultCode,o.errorCode].find(x=>/^[45]\d\d$/.test(String(x)));
+   if(o.success===false||o.ok===false||status||o.status==="ERROR"||o.result===false||o.error===true){
+     throw new Issue(step+" · API 오류 "+(status||"")+" ["+shape(o)+"]");
+   }
+   if(no&&(o.vrbNo||o.vrbIdntfNo||o.bfrVrbIdntfNo||o.prjctCd))return o;
+   const paging={...meta};
+   if(typeof o.last==="boolean")paging.last=o.last;
+   if(typeof o.totalPages==="number"&&o.number===undefined)paging.totalPages=o.totalPages;
+   for(const k of wrappers){
+     if(!Object.hasOwn(o,k))continue;
+     const found=read(o[k],depth+1,paging);
+     if(found)return found;
+   }
+   if(no&&depth>0&&Object.keys(o).some(k=>/^vrb[A-Z]/.test(k)))return o;
+ }
+ const parsed=read(input,0,{});
+ if(!parsed)throw new Issue(step+" · 응답 구조 확인 필요 ["+[...traces].join(" → ").slice(0,220)+"]");
+ return parsed;
 }
 const str=(v:unknown)=>typeof v==="string"||typeof v==="number"?String(v).trim().slice(0,300):"";
 export async function detail(c:Config,no:string){
@@ -57,7 +98,14 @@ export async function collect(c:Config,progress:(page:number,count:number)=>Prom
  if(!a.length&&rows.length)return {rows,duplicates};
  if(!a.length)throw new Issue("목록 0건 · 기존 자료 유지");
  const signature=JSON.stringify(a.map(r=>r?.vrbNo));
- if(pages.has(signature))throw new Issue("목록 "+page+"쪽 · 이전 페이지 반복, 기존 자료 유지");
+ if(pages.has(signature)){
+   const full=await request(c.list,c.listKey,{usePagination:"false"},"전체 목록");
+   if(!Array.isArray(full?.content)||full.content.length<=rows.length||full.last===false||full.totalPages>1)throw new Issue("목록 "+page+"쪽 · 페이지 반복, 전체 건수 확인 불가");
+   const ids=new Set(full.content.map((r:{vrbNo?:string})=>str(r?.vrbNo)));
+   if(rows.some(r=>!ids.has(r.no)))throw new Issue("전체 목록과 페이지 번호 불일치");
+   a.splice(0,a.length,...full.content);
+   response.last=true;
+ }
  pages.add(signature);
  for(const r of a){
  const no=str(r?.vrbNo);
@@ -67,7 +115,7 @@ export async function collect(c:Config,progress:(page:number,count:number)=>Prom
  if(seen.has(fingerprint)){duplicates++;continue}
  seen.add(fingerprint);rows.push(row);
  }
- if(response.last===true||response.last===undefined&&Array.isArray(response.content)&&response.totalPages===page)return {rows,duplicates};
+ if(response.last===true||response.last===undefined&&response.totalPages===page&&response.number===undefined)return {rows,duplicates};
  }
  throw new Issue("페이지 한도 초과 · 기존 자료 유지");
 }
