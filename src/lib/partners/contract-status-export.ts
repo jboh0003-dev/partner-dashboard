@@ -5,6 +5,7 @@ import { normalizePhoneInput } from "@/lib/contacts/phone-normalize";
 import { getDisplayPartnerGradeLabel } from "@/lib/partners/grade";
 import { filterSamplePartners } from "@/lib/partners/sample-filter";
 import type { Partner, PartnerContact } from "@/types/partner";
+import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
 
 export const CONTRACT_STATUS_HEADERS = [
   "No",
@@ -206,16 +207,20 @@ function trainingValue(
 export async function fetchContractStatusExportIndexRows(
   supabase: SupabaseClient
 ): Promise<ContractStatusExportRow[]> {
-  const { data, error } = await supabase
-    .from("partners")
-    .select("id, external_no, company_name, contract_start_date, grade, grade_override, grade_original, grade_change_raw, deleted_at, is_active")
-    .is("deleted_at", null)
-    .or("is_active.is.null,is_active.eq.true")
-    .limit(5000);
+  const data = await fetchAllRows<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("partners")
+      .select("id, external_no, company_name, contract_start_date, grade, grade_override, grade_original, grade_change_raw, deleted_at, is_active")
+      .is("deleted_at", null)
+      .or("is_active.is.null,is_active.eq.true")
+      .order("id", { ascending: true })
+      .range(from, to) as PromiseLike<{
+        data: Record<string, unknown>[] | null;
+        error: { message: string } | null;
+      }>
+  );
 
-  if (error) throw new Error(error.message);
-
-  const partners = filterSamplePartners((data ?? []) as unknown as Partner[]);
+  const partners = filterSamplePartners(data as unknown as Partner[]);
   return partners
     .map((partner) => ({
       partnerId: partner.id,
@@ -239,64 +244,88 @@ export async function fetchContractStatusExportRows(
   supabase: SupabaseClient,
   partnerId?: string
 ): Promise<ContractStatusExportRow[]> {
-  let partnerQuery = supabase
-    .from("partners")
-    .select(
-      "id, external_no, company_name, business_number, grade, grade_override, grade_original, grade_change_raw, ceo_name, address, website, contract_start_date, sales_owner, okestro_owner, contract_contact_name, contract_contact_phone, contract_contact_email, revenue_2023, employee_count, credit_rating, region_group, region, city, memo, dedicated_sales_count, dedicated_engineer_count, deleted_at, is_active"
-    )
-    .is("deleted_at", null)
-    .or("is_active.is.null,is_active.eq.true");
+  const partnerData = await fetchAllRows<Record<string, unknown>>(
+    (from, to) => {
+      let partnerQuery = supabase
+        .from("partners")
+        .select(
+          "id, external_no, company_name, business_number, grade, grade_override, grade_original, grade_change_raw, ceo_name, address, website, contract_start_date, sales_owner, okestro_owner, contract_contact_name, contract_contact_phone, contract_contact_email, revenue_2023, employee_count, credit_rating, region_group, region, city, memo, dedicated_sales_count, dedicated_engineer_count, deleted_at, is_active"
+        )
+        .is("deleted_at", null)
+        .or("is_active.is.null,is_active.eq.true");
+      if (partnerId) {
+        partnerQuery = partnerQuery.eq("id", partnerId);
+      }
+      return partnerQuery.order("id", { ascending: true }).range(from, to) as PromiseLike<{
+        data: Record<string, unknown>[] | null;
+        error: { message: string } | null;
+      }>;
+    },
+    1000,
+    partnerId ? 1 : undefined
+  );
 
-  if (partnerId) {
-    partnerQuery = partnerQuery.eq("id", partnerId);
-  }
-
-  const { data: partnerData, error: partnerError } = await partnerQuery.limit(partnerId ? 1 : 5000);
-
-  if (partnerError) throw new Error(partnerError.message);
-
-  const partners = filterSamplePartners((partnerData ?? []) as unknown as Partner[]);
+  const partners = filterSamplePartners(partnerData as unknown as Partner[]);
   const partnerIds = partners.map((partner) => partner.id);
   if (partnerIds.length === 0) return [];
 
-  const [contactsRes, applicationsRes, documentsRes, monthlyRes] = await Promise.all([
-    supabase
-      .from("partner_contacts")
-      .select(
-        "id, partner_id, name, department, position, email, phone, is_primary, is_contract_contact, is_active, deleted_at, created_at"
-      )
-      .in("partner_id", partnerIds)
-      .is("deleted_at", null)
-      .limit(10000),
-    supabase
-      .from("partner_applications")
-      .select(
-        "approved_partner_id, contact_name, contact_position, contact_phone, contact_email, business_registration_number, representative_name, address, website, credit_grade, revenue, total_employees, dedicated_sales_count, dedicated_technical_count, sales_strategy, form_payload, updated_at"
-      )
-      .not("approved_partner_id", "is", null)
-      .order("updated_at", { ascending: false })
-      .limit(5000),
-    supabase
-      .from("partner_documents")
-      .select("partner_id, document_type, received_date, created_at, is_active, deleted_at")
-      .in("partner_id", partnerIds)
-      .is("deleted_at", null)
-      .limit(10000),
-    supabase
-      .from("training_attendance")
-      .select("partner_id, attended, raw_value, training:trainings(training_year, training_month, start_date)")
-      .in("partner_id", partnerIds)
-      .is("deleted_at", null)
-      .limit(10000)
+  const [contactsData, applicationsData, documentsData, monthlyData] = await Promise.all([
+    fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("partner_contacts")
+        .select(
+          "id, partner_id, name, department, position, email, phone, is_primary, is_contract_contact, is_active, deleted_at, created_at"
+        )
+        .in("partner_id", partnerIds)
+        .is("deleted_at", null)
+        .order("id", { ascending: true })
+        .range(from, to) as PromiseLike<{
+          data: Record<string, unknown>[] | null;
+          error: { message: string } | null;
+        }>
+    ),
+    fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("partner_applications")
+        .select(
+          "id, approved_partner_id, contact_name, contact_position, contact_phone, contact_email, business_registration_number, representative_name, address, website, credit_grade, revenue, total_employees, dedicated_sales_count, dedicated_technical_count, sales_strategy, form_payload, updated_at"
+        )
+        .not("approved_partner_id", "is", null)
+        .order("updated_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to) as PromiseLike<{
+          data: Record<string, unknown>[] | null;
+          error: { message: string } | null;
+        }>
+    ),
+    fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("partner_documents")
+        .select("id, partner_id, document_type, received_date, created_at, is_active, deleted_at")
+        .in("partner_id", partnerIds)
+        .is("deleted_at", null)
+        .order("id", { ascending: true })
+        .range(from, to) as PromiseLike<{
+          data: Record<string, unknown>[] | null;
+          error: { message: string } | null;
+        }>
+    ),
+    fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("training_attendance")
+        .select("id, partner_id, attended, raw_value, training:trainings(training_year, training_month, start_date)")
+        .in("partner_id", partnerIds)
+        .is("deleted_at", null)
+        .order("id", { ascending: true })
+        .range(from, to) as PromiseLike<{
+          data: Record<string, unknown>[] | null;
+          error: { message: string } | null;
+        }>
+    )
   ]);
 
-  if (contactsRes.error) throw new Error(contactsRes.error.message);
-  if (applicationsRes.error) throw new Error(applicationsRes.error.message);
-  if (documentsRes.error) throw new Error(documentsRes.error.message);
-  if (monthlyRes.error) throw new Error(monthlyRes.error.message);
-
   const contactsByPartner = new Map<string, PartnerContact[]>();
-  for (const raw of contactsRes.data ?? []) {
+  for (const raw of contactsData) {
     const contact = raw as unknown as PartnerContact;
     const list = contactsByPartner.get(contact.partner_id) ?? [];
     list.push(contact);
@@ -304,7 +333,7 @@ export async function fetchContractStatusExportRows(
   }
 
   const applicationsByPartner = new Map<string, AnyRow>();
-  for (const raw of applicationsRes.data ?? []) {
+  for (const raw of applicationsData) {
     const row = raw as AnyRow;
     const partnerId = clean(row.approved_partner_id);
     if (partnerId && !applicationsByPartner.has(partnerId)) {
@@ -316,7 +345,7 @@ export async function fetchContractStatusExportRows(
     string,
     { contract: boolean; registration: boolean; businessRegistration: boolean; securityDate: string }
   >();
-  for (const raw of documentsRes.data ?? []) {
+  for (const raw of documentsData) {
     const row = raw as AnyRow;
     if (row.is_active === false) continue;
     const partnerId = clean(row.partner_id);
@@ -352,7 +381,7 @@ export async function fetchContractStatusExportRows(
   }
 
   const monthlyMap = new Map<string, { attended: boolean; rawValue: string }>();
-  for (const raw of monthlyRes.data ?? []) {
+  for (const raw of monthlyData) {
     const row = raw as AnyRow;
     const partnerId = clean(row.partner_id);
     const trainingRaw = row.training;

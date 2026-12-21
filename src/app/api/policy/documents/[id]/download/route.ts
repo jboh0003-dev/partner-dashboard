@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PARTNER_POLICY_BUCKET } from "@/lib/policy/constants";
+import { requireProfileAuth } from "@/lib/auth/require-admin";
 
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const profileAuth = await requireProfileAuth();
+  if (!profileAuth.ok) return profileAuth.response;
   const { id } = await context.params;
   const supabase = createAdminClient();
 

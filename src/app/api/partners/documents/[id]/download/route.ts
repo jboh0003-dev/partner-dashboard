@@ -5,12 +5,15 @@ import {
   fetchPartnerDocumentRecord,
   getPartnerDocumentDownloadFileName
 } from "@/lib/documents/server-access";
+import { requireProfileAuth } from "@/lib/auth/require-admin";
 
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const profileAuth = await requireProfileAuth();
+    if (!profileAuth.ok) return profileAuth.response;
     const { id } = await context.params;
     const wantsJson =
       new URL(request.url).searchParams.get("format") === "json" ||

@@ -7,6 +7,13 @@ export type PartnerEventDocumentRecord = {
   original_file_name: string | null;
   display_name: string;
   file_extension: string | null;
+  visibility?: string | null;
+  is_internal?: boolean | null;
+  is_active?: boolean | null;
+  is_duplicate?: boolean | null;
+  is_representative?: boolean | null;
+  file_status?: string | null;
+  upload_status?: string | null;
 };
 
 export function resolveEventDocumentExtension(

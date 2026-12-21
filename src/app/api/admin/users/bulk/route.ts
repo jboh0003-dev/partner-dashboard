@@ -242,7 +242,7 @@ export async function POST(request: Request) {
     }
     if (isPasswordPolicyError(created.error)) {
       aborted = true;
-      abortMessage = bulkPasswordPolicyMessage(password);
+      abortMessage = bulkPasswordPolicyMessage();
       results.push({
         email: row.email,
         name: row.name,

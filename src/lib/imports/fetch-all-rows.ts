@@ -6,17 +6,22 @@ export async function fetchAllRows<T extends Record<string, unknown>>(
     from: number,
     to: number
   ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-  pageSize = 1000
+  pageSize = 1000,
+  maxRows?: number
 ): Promise<T[]> {
   const rows: T[] = [];
   let from = 0;
   for (;;) {
-    const to = from + pageSize - 1;
+    if (maxRows !== undefined && from >= maxRows) break;
+    const to =
+      maxRows !== undefined
+        ? Math.min(from + pageSize - 1, maxRows - 1)
+        : from + pageSize - 1;
     const { data, error } = await queryFactory(from, to);
     if (error) throw new Error(error.message);
     const page = data ?? [];
     rows.push(...page);
-    if (page.length < pageSize) break;
+    if (page.length < to - from + 1) break;
     from += pageSize;
   }
   return rows;

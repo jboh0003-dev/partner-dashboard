@@ -23,6 +23,7 @@ import type { PartnerPoc } from "@/types/poc";
 import type { PartnerEventDocument, PartnerEventRecord } from "@/types/event";
 import type { Partner, PartnerContact, PartnerNote } from "@/types/partner";
 import type { Training, TrainingAttendance } from "@/types/training";
+import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
 
 export type SearchAssetRow = PartnerAsset & {
   partner_name: string;
@@ -70,56 +71,68 @@ export async function fetchSearchContext(): Promise<SearchContext> {
   const supabase = await createClient();
   const fetchedAt = new Date().toISOString();
 
+  // PostgREST 1000행 제한: 전체 조회 테이블은 페이지 조회로 수집 (오류 시 기존처럼 빈 배열)
+  const paged = <T extends Record<string, unknown>>(
+    build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+  ): Promise<T[]> => fetchAllRows<T>(build).catch(() => [] as T[]);
+
   const [
-    { data: partnersData },
-    { data: contactsData },
-    { data: assetsData },
-    { data: documentsData },
-    { data: pocsData },
-    { data: attendancesData },
-    { data: trainingsData },
-    { data: knowledgeData },
-    { data: notesData },
-    { data: eventsData },
-    { data: eventDocsData }
+    partnersData,
+    contactsData,
+    assetsData,
+    documentsData,
+    pocsData,
+    attendancesData,
+    trainingsData,
+    knowledgeData,
+    notesData,
+    eventsData,
+    eventDocsData
   ] = await Promise.all([
-    supabase.from("partners").select("*").is("deleted_at", null).order("company_name", { ascending: true }),
-    supabase.from("partner_contacts").select("*").is("deleted_at", null),
-    supabase
-      .from("partner_assets")
-      .select("*, partners!inner(company_name)")
-      .order("updated_at", { ascending: false, nullsFirst: false }),
-    supabase
-      .from("partner_documents")
-      .select("*, partners!inner(company_name)")
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("partner_pocs")
-      .select("*, partners!inner(company_name)")
-      .order("start_date", { ascending: false, nullsFirst: false }),
-    supabase
-      .from("training_attendance")
-      .select(
-        "*, partners!inner(company_name), trainings!inner(training_name, training_year, training_month, training_type)"
-      )
-      .order("created_at", { ascending: false }),
-    supabase.from("trainings").select("*"),
-    supabase
-      .from("partner_knowledge")
-      .select("*")
-      .eq("is_active", true)
-      .eq("in_current_full_db", true)
-      .order("sort_order", { ascending: true }),
-    supabase.from("partner_notes").select("*").order("created_at", { ascending: false }),
-    supabase
-      .from("partner_events")
-      .select(PARTNER_EVENT_COLUMNS)
-      .order("event_date", { ascending: false, nullsFirst: false }),
-    supabase
-      .from("partner_event_documents")
-      .select("*")
-      .order("uploaded_at", { ascending: false })
+    paged((from, to) =>
+      supabase.from("partners").select("*").is("deleted_at", null)
+        .order("company_name", { ascending: true }).order("id", { ascending: true }).range(from, to) as never
+    ),
+    paged((from, to) =>
+      supabase.from("partner_contacts").select("*").is("deleted_at", null)
+        .order("id", { ascending: true }).range(from, to) as never
+    ),
+    paged((from, to) =>
+      supabase.from("partner_assets").select("*, partners!inner(company_name)")
+        .order("updated_at", { ascending: false, nullsFirst: false }).order("id", { ascending: true }).range(from, to) as never
+    ),
+    paged((from, to) =>
+      supabase.from("partner_documents").select("*, partners!inner(company_name)").is("deleted_at", null)
+        .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to) as never
+    ),
+    paged((from, to) =>
+      supabase.from("partner_pocs").select("*, partners!inner(company_name)")
+        .order("start_date", { ascending: false, nullsFirst: false }).order("id", { ascending: true }).range(from, to) as never
+    ),
+    paged((from, to) =>
+      supabase.from("training_attendance")
+        .select("*, partners!inner(company_name), trainings!inner(training_name, training_year, training_month, training_type)")
+        .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to) as never
+    ),
+    paged((from, to) =>
+      supabase.from("trainings").select("*").order("id", { ascending: true }).range(from, to) as never
+    ),
+    paged((from, to) =>
+      supabase.from("partner_knowledge").select("*").eq("is_active", true).eq("in_current_full_db", true)
+        .order("sort_order", { ascending: true }).order("id", { ascending: true }).range(from, to) as never
+    ),
+    paged((from, to) =>
+      supabase.from("partner_notes").select("*")
+        .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to) as never
+    ),
+    paged((from, to) =>
+      supabase.from("partner_events").select(PARTNER_EVENT_COLUMNS)
+        .order("event_date", { ascending: false, nullsFirst: false }).order("id", { ascending: true }).range(from, to) as never
+    ),
+    paged((from, to) =>
+      supabase.from("partner_event_documents").select("*")
+        .order("uploaded_at", { ascending: false }).order("id", { ascending: true }).range(from, to) as never
+    )
   ]);
 
   const { document: policyDocument, chunks: policyChunks } = await fetchCurrentPolicyChunksForSearch();

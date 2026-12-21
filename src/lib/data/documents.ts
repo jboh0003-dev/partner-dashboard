@@ -12,6 +12,7 @@ import {
 import { isSamplePartnerName } from "@/lib/partners/sample-filter";
 import type { DocumentMatchStatus } from "@/lib/documents/constants";
 import type { PartnerDocumentWithPartner } from "@/types/document";
+import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
 
 export type DocumentListFilters = {
   q?: string;
@@ -72,41 +73,53 @@ const DOCUMENT_LIST_SELECT = [
 
 export async function fetchDocumentList(filters: DocumentListFilters = {}) {
   const supabase = await createClient();
-
-  let query = supabase
-    .from("partner_documents")
-    .select(DOCUMENT_LIST_SELECT)
-    .is("deleted_at", null)
-    .order("is_primary", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (filters.type && filters.type !== "all") {
-    query = query.eq("document_type", filters.type);
-  }
-
-  if (filters.status && filters.status !== "all") {
-    // match_status는 mapDocumentRow 이후 effective status로 재필터
-  }
-
   const visibility = filters.visibility ?? "current";
-  if (visibility === "active" || visibility === "current") {
-    query = query.eq("is_active", true).eq("is_duplicate", false).eq("is_primary", true);
-  } else if (visibility === "archived") {
-    query = query.eq("is_active", true).eq("is_duplicate", false).eq("is_primary", false);
-  } else if (visibility === "hidden") {
-    query = query.eq("is_duplicate", true);
-  } else if (visibility === "duplicate_candidate") {
-    query = query.eq("duplicate_reason", "near_duplicate_candidate");
-  } else if (visibility === "needs_review") {
-    query = query
-      .eq("is_active", true)
-      .eq("is_duplicate", false)
-      .not("review_status", "in", "(manually_confirmed,excluded)")
-      .or("duplicate_reason.eq.near_duplicate_candidate,match_status.eq.needs_review,review_status.eq.needs_review");
+
+  const buildQuery = () => {
+    let query = supabase
+      .from("partner_documents")
+      .select(DOCUMENT_LIST_SELECT)
+      .is("deleted_at", null)
+      .order("is_primary", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true });
+
+    if (filters.type && filters.type !== "all") {
+      query = query.eq("document_type", filters.type);
+    }
+
+    if (visibility === "active" || visibility === "current") {
+      query = query.eq("is_active", true).eq("is_duplicate", false).eq("is_primary", true);
+    } else if (visibility === "archived") {
+      query = query.eq("is_active", true).eq("is_duplicate", false).eq("is_primary", false);
+    } else if (visibility === "hidden") {
+      query = query.eq("is_duplicate", true);
+    } else if (visibility === "duplicate_candidate") {
+      query = query.eq("duplicate_reason", "near_duplicate_candidate");
+    } else if (visibility === "needs_review") {
+      query = query
+        .eq("is_active", true)
+        .eq("is_duplicate", false)
+        .not("review_status", "in", "(manually_confirmed,excluded)")
+        .or("duplicate_reason.eq.near_duplicate_candidate,match_status.eq.needs_review,review_status.eq.needs_review");
+    }
+    return query;
+  };
+
+  let data: Record<string, unknown>[] = [];
+  let error: { message: string } | null = null;
+  try {
+    data = await fetchAllRows<Record<string, unknown>>((from, to) =>
+      buildQuery().range(from, to) as PromiseLike<{
+        data: Record<string, unknown>[] | null;
+        error: { message: string } | null;
+      }>
+    );
+  } catch (err) {
+    error = { message: err instanceof Error ? err.message : "문서 목록 조회 실패" };
   }
 
-  const { data, error } = await query;
-  let rows: PartnerDocumentWithPartner[] = ((data ?? []) as unknown as Record<string, unknown>[])
+  let rows: PartnerDocumentWithPartner[] = data
     .map((row) => mapDocumentRow(row))
     .filter((row) => !isSamplePartnerName(row.partner_name))
     .filter((row) => (visibility !== "active" && visibility !== "current") || !isExcludedReview(row.review_status));
@@ -139,10 +152,14 @@ export async function fetchDocumentList(filters: DocumentListFilters = {}) {
 
 export async function fetchDocumentTypeOptions() {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("partner_documents")
-    .select("document_type")
-    .is("deleted_at", null);
+  const data = await fetchAllRows<{ document_type: string | null }>((from, to) =>
+    supabase
+      .from("partner_documents")
+      .select("document_type")
+      .is("deleted_at", null)
+      .order("id", { ascending: true })
+      .range(from, to)
+  ).catch(() => [] as { document_type: string | null }[]);
   return uniqueSorted(
     (data ?? [])
       .map((r) => (r as { document_type: string | null }).document_type)
@@ -152,10 +169,17 @@ export async function fetchDocumentTypeOptions() {
 
 export async function fetchPartnerOptionsForDocuments() {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("partners")
-    .select("id, company_name, external_no")
-    .order("company_name", { ascending: true });
+  const data = await fetchAllRows<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("partners")
+      .select("id, company_name, external_no")
+      .order("company_name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to) as PromiseLike<{
+        data: Record<string, unknown>[] | null;
+        error: { message: string } | null;
+      }>
+  ).catch(() => [] as Record<string, unknown>[]);
   return (data ?? []).map((row) => ({
     id: String(row.id),
     company_name: String(row.company_name),
@@ -165,15 +189,22 @@ export async function fetchPartnerOptionsForDocuments() {
 
 export async function countDocumentsNeedingReview() {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("partner_documents")
-    .select(
-      "id, partner_id, match_status, review_status, is_active, is_duplicate, duplicate_reason, document_type, extracted_partner_name, summary, contract_date, period_year, partners!inner(company_name)"
-    )
-    .is("deleted_at", null)
-    .eq("is_active", true)
-    .eq("is_duplicate", false)
-    .not("review_status", "in", "(manually_confirmed,excluded)");
+  const data = await fetchAllRows<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("partner_documents")
+      .select(
+        "id, partner_id, match_status, review_status, is_active, is_duplicate, duplicate_reason, document_type, extracted_partner_name, summary, contract_date, period_year, partners!inner(company_name)"
+      )
+      .is("deleted_at", null)
+      .eq("is_active", true)
+      .eq("is_duplicate", false)
+      .not("review_status", "in", "(manually_confirmed,excluded)")
+      .order("id", { ascending: true })
+      .range(from, to) as PromiseLike<{
+        data: Record<string, unknown>[] | null;
+        error: { message: string } | null;
+      }>
+  ).catch(() => [] as Record<string, unknown>[]);
 
   return (data ?? [])
     .map((row) => mapDocumentRow(row))

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { INTERNAL_USER_BULK_PRESET } from "@/lib/auth/internal-users-bulk";
 
 type PreviewItem = {
   email: string;
@@ -35,8 +34,8 @@ type CommitSummary = {
 
 export function InternalUsersBulkPanel({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState(INTERNAL_USER_BULK_PRESET);
-  const [password, setPassword] = useState("1234");
+  const [text, setText] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ summary: PreviewSummary; items: PreviewItem[] } | null>(null);
   const [result, setResult] = useState<{ summary: CommitSummary; items: CommitItem[]; message: string | null } | null>(
@@ -105,6 +104,9 @@ export function InternalUsersBulkPanel({ onDone }: { onDone: () => void }) {
           <label className="block text-sm">
             초기 비밀번호
             <input
+              type="password"
+              autoComplete="new-password"
+              placeholder="초기 비밀번호 입력"
               className="mt-1 w-full max-w-xs rounded border px-3 py-2"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -113,6 +115,7 @@ export function InternalUsersBulkPanel({ onDone }: { onDone: () => void }) {
           <label className="block text-sm">
             이름,이메일,역할 (역할 생략 시 viewer)
             <textarea
+              placeholder={"이름,이메일,역할\n예: 홍길동,hong@okestro.com,viewer"}
               className="mt-1 h-48 w-full rounded border px-3 py-2 font-mono text-xs"
               value={text}
               onChange={(e) => {

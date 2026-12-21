@@ -1,8 +1,11 @@
 import * as XLSX from "xlsx";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { requireProfileAuth } from "@/lib/auth/require-admin";
 
 export async function GET(request: Request) {
+  const profileAuth = await requireProfileAuth();
+  if (!profileAuth.ok) return profileAuth.response;
   const { searchParams } = new URL(request.url);
   const snapshotId = searchParams.get("snapshot_id");
   if (!snapshotId) {

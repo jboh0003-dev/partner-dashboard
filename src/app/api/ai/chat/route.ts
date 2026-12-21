@@ -1,6 +1,6 @@
 import { getChatProvider, completionOptions, parseAgentJson } from "@/lib/search/ai-provider";
 import { runPartnerSearch } from "@/app/dashboard/search/actions";
-import { createClient } from "@/lib/supabase/server";
+import { requireProfileAuth } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -11,9 +11,13 @@ type ChatMessage = { role: "user" | "assistant"; content: string };
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user) return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    const profileAuth = await requireProfileAuth();
+    if (!profileAuth.ok) {
+      return NextResponse.json(
+        { error: profileAuth.response.status === 401 ? "로그인이 필요합니다." : "사내 계정 권한이 필요합니다." },
+        { status: profileAuth.response.status }
+      );
+    }
     const provider = getChatProvider();
     if (!provider) return NextResponse.json({ error: "AI 서비스 설정이 필요합니다." }, { status: 503 });
     const body: unknown = await request.json();

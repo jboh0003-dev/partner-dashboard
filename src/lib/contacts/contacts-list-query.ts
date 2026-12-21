@@ -10,6 +10,7 @@ import {
 import type { PersonContactRow } from "@/lib/contacts/person-groups";
 import { normalizeCompanyName } from "@/lib/partner-match";
 import { fixMissingLeadingZero, stripPhoneDigits } from "@/lib/contacts/phone-normalize";
+import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
 
 /** 기본 목록은 페이지네이션 없이 전체 조회 */
 export const CONTACTS_LIST_MAX = 5000;
@@ -204,22 +205,21 @@ async function resolvePartnerFilterIds(
   const normalizedRegion = region?.trim() ?? "";
   if (!normalizedRegionGroup && !normalizedRegion) return [];
 
-  let query = supabase
-    .from("partners")
-    .select("id")
-    .is("deleted_at", null)
-    .or("is_active.is.null,is_active.eq.true");
-
-  if (normalizedRegionGroup) {
-    query = query.eq("region_group", normalizedRegionGroup);
-  }
-  if (normalizedRegion) {
-    query = query.eq("region", normalizedRegion);
-  }
-
-  const { data, error } = await query.limit(5000);
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((partner) => String(partner.id));
+  const data = await fetchAllRows<{ id: string }>((from, to) => {
+    let query = supabase
+      .from("partners")
+      .select("id")
+      .is("deleted_at", null)
+      .or("is_active.is.null,is_active.eq.true");
+    if (normalizedRegionGroup) {
+      query = query.eq("region_group", normalizedRegionGroup);
+    }
+    if (normalizedRegion) {
+      query = query.eq("region", normalizedRegion);
+    }
+    return query.order("id", { ascending: true }).range(from, to);
+  });
+  return data.map((partner) => String(partner.id));
 }
 
 async function resolveCompanyMatchPartnerIds(
@@ -229,19 +229,20 @@ async function resolveCompanyMatchPartnerIds(
   const trimmed = q.trim();
   if (!trimmed) return [];
 
-  const { data, error } = await supabase
-    .from("partners")
-    .select("id, company_name")
-    .is("deleted_at", null)
-    .limit(2000);
-
-  if (error) throw new Error(error.message);
+  const data = await fetchAllRows<{ id: string; company_name: string | null }>((from, to) =>
+    supabase
+      .from("partners")
+      .select("id, company_name")
+      .is("deleted_at", null)
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
 
   const needleRaw = trimmed.toLowerCase();
   const needleCompact = needleRaw.replace(/\s+/g, "");
   const needleNorm = normalizeCompanyName(trimmed) ?? needleCompact;
 
-  return (data ?? [])
+  return data
     .filter((partner) => {
       const name = String(partner.company_name ?? "");
       if (!name) return false;
@@ -292,22 +293,23 @@ async function runListQuery(
     partnerFilterIds
   };
 
-  const query = applyListFilters(
-    supabase.from("partner_contacts").select(CONTACT_LIST_SELECT),
-    queryInput,
-    useBaselineColumns
-  );
-
-  const { data, error } = await query
-    .order("name", { ascending: true })
-    .order("id", { ascending: true })
-    .range(0, CONTACTS_LIST_MAX - 1);
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  const rawRows = (data ?? []) as unknown as ContactListDbRow[];
+  // PostgREST 1000행 제한을 페이지 조회로 넘기되 기존 상한(CONTACTS_LIST_MAX)은 유지
+  const rawRows = await fetchAllRows<Record<string, unknown>>(
+    (from, to) =>
+      applyListFilters(
+        supabase.from("partner_contacts").select(CONTACT_LIST_SELECT),
+        queryInput,
+        useBaselineColumns
+      )
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to) as PromiseLike<{
+          data: Record<string, unknown>[] | null;
+          error: { message: string } | null;
+        }>,
+    1000,
+    CONTACTS_LIST_MAX
+  ) as unknown as ContactListDbRow[];
   let rows = rawRows
     .filter((row) => {
       const partner = resolveContactPartner(row);
@@ -430,12 +432,13 @@ export async function fetchContactsQuickStats(
 }
 
 export async function fetchBouncedContactIds(supabase: SupabaseClient): Promise<string[]> {
-  const { data, error } = await supabase
-    .from("contact_emails")
-    .select("contact_id")
-    .or("is_bounced.eq.true,is_sendable.eq.false")
-    .limit(2000);
-
-  if (error) return [];
-  return [...new Set((data ?? []).map((row) => row.contact_id as string))];
+  const data = await fetchAllRows<{ contact_id: string }>((from, to) =>
+    supabase
+      .from("contact_emails")
+      .select("contact_id")
+      .or("is_bounced.eq.true,is_sendable.eq.false")
+      .order("contact_id", { ascending: true })
+      .range(from, to)
+  ).catch(() => [] as { contact_id: string }[]);
+  return [...new Set(data.map((row) => row.contact_id as string))];
 }

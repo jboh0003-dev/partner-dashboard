@@ -6,6 +6,8 @@ import {
   analyzePartnerMasterRows,
   type PartnerMasterDbRow
 } from "@/lib/imports/partner-master";
+import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
+import { fetchPendingReviewQueueKeys, reviewQueueKey } from "@/lib/imports/review-queue";
 
 const MasterRowSchema = z.object({
   row_number: z.number().int(),
@@ -82,10 +84,12 @@ export async function POST(request: Request) {
 
     importJobId = importJob.id as string;
 
-    const { data: partnerData, error: partnerError } = await supabase
-      .from("partners")
-      .select(
-        [
+    const [partnerData, pendingReviewKeys] = await Promise.all([
+      fetchAllRows<Record<string, unknown>>((from, to) =>
+        supabase
+          .from("partners")
+          .select(
+            [
           "id",
           "company_name",
           "business_number",
@@ -113,16 +117,20 @@ export async function POST(request: Request) {
           "deleted_at",
           "is_active"
         ].join(", ")
-      )
-      .is("deleted_at", null);
-
-    if (partnerError) {
-      throw new Error(partnerError.message);
-    }
+          )
+          .is("deleted_at", null)
+          .order("id", { ascending: true })
+          .range(from, to) as PromiseLike<{
+            data: Record<string, unknown>[] | null;
+            error: { message: string } | null;
+          }>
+      ),
+      fetchPendingReviewQueueKeys(supabase, "partner_master_upload")
+    ]);
 
     const analysis = analyzePartnerMasterRows(
       parsed.rows,
-      ((partnerData ?? []) as unknown) as PartnerMasterDbRow[],
+      partnerData as unknown as PartnerMasterDbRow[],
       { uploadMode: parsed.upload_mode }
     );
     const analysisMap = new Map(analysis.items.map((item) => [item.row_number, item]));
@@ -131,6 +139,7 @@ export async function POST(request: Request) {
     let updatedCount = 0;
     let skippedCount = 0;
     let reviewCount = 0;
+    const createdPartnerKeys = new Set<string>();
     const results: RowResult[] = [];
 
     for (const row of parsed.rows) {
@@ -150,17 +159,26 @@ export async function POST(request: Request) {
 
       if (item.action === "review") {
         reviewCount += 1;
-        const { error } = await supabase.from("import_review_queue").insert({
-          import_job_id: importJobId,
-          import_type: "partner_master_upload",
-          row_number: row.row_number,
-          company_name: row.company_name,
-          reason: item.reason,
-          raw_data: row,
-          status: "pending"
+        const queueKey = reviewQueueKey({
+          importType: "partner_master_upload",
+          rowNumber: row.row_number,
+          companyName: row.company_name,
+          reason: item.reason
         });
-        if (error) {
-          throw new Error(error.message);
+        if (!pendingReviewKeys.has(queueKey)) {
+          const { error } = await supabase.from("import_review_queue").insert({
+            import_job_id: importJobId,
+            import_type: "partner_master_upload",
+            row_number: row.row_number,
+            company_name: row.company_name,
+            reason: item.reason,
+            raw_data: row,
+            status: "pending"
+          });
+          if (error) {
+            throw new Error(error.message);
+          }
+          pendingReviewKeys.add(queueKey);
         }
         results.push({
           company_name: row.company_name,
@@ -174,6 +192,23 @@ export async function POST(request: Request) {
       const payload = buildPartnerPayload(row);
 
       if (item.action === "create") {
+        // 같은 파일 안 동일 파트너 중복 행이 두 번 생성되지 않도록 차단
+        const partnerKey = [
+          (row.normalized_business_number ?? "").replace(/\D/g, ""),
+          (row.external_no ?? "").trim(),
+          (row.normalized_company_name ?? row.company_name).trim().toLowerCase()
+        ].join("|");
+        if (createdPartnerKeys.has(partnerKey)) {
+          skippedCount += 1;
+          results.push({
+            company_name: row.company_name,
+            status: "skipped",
+            partner_id: null,
+            message: "같은 파일 내 중복 행이라 건너뜀"
+          });
+          continue;
+        }
+        createdPartnerKeys.add(partnerKey);
         const { data, error } = await supabase
           .from("partners")
           .insert(payload)

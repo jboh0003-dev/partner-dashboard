@@ -1,37 +1,3 @@
-export const INTERNAL_USER_BULK_PRESET = `hj.ko2@okestro.com,admin
-sh.kwon@okestro.com,viewer
-ck.jeong@okestro.com,viewer
-is.yoo@okestro.com,viewer
-bs.han@okestro.com,viewer
-sh.kim7@okestro.com,viewer
-sj.shin2@okestro.com,viewer
-yj.jeon@okestro.com,viewer
-ks.lee2@okestro.com,viewer
-mj.cho@okestro.com,viewer
-kj.lee@okestro.com,viewer
-s.shin@okestro.com,viewer
-ok.lee@okestro.com,viewer
-ks.jin@okestro.com,viewer
-ps.park@okestro.com,viewer
-mw.nam@okestro.com,viewer
-hj.kim12@okestro.com,viewer
-hs.kim4@okestro.com,viewer
-sh.han@okestro.com,viewer
-sh.park5@okestro.com,viewer
-dh.ahn@okestro.com,viewer
-cj.lee@okestro.com,viewer
-sk.jeon@okestro.com,viewer
-gt.jang@okestro.com,viewer
-dh.kim4@okestro.com,viewer
-is.kim@okestro.com,viewer
-yo.cho2@okestro.com,viewer
-is.jeong@okestro.com,viewer
-sy.yang@okestro.com,viewer
-ss.kim3@okestro.com,viewer
-js.jang2@okestro.com,viewer
-cs.shin@okestro.com,viewer
-ih.cho2@okestro.com,viewer`;
-
 export type BulkRole = "viewer" | "admin";
 
 export type BulkParseRow = {

@@ -121,3 +121,37 @@ export async function requireAdmin(): Promise<AdminAuthResult> {
 
   return { ok: false, status: 403, message: "관리자 권한이 필요합니다." };
 }
+
+const PROFILE_ROLES = ["admin", "viewer", "user"];
+
+/**
+ * 사내 프로필(profiles 행 + 유효 role)이 있는 로그인 사용자만 허용.
+ * Auth 계정만 있고 프로필이 없는 경우를 차단한다. admin/viewer/user는 기존대로 허용.
+ * 로컬 dev bypass(프로덕션에서는 항상 비활성)에서는 기존 동작 유지.
+ */
+export async function requireProfileAuth(): Promise<
+  | { ok: true; auth: ViewerAuthContext }
+  | { ok: false; response: Response }
+> {
+  const auth = await getCachedViewerAuthContext();
+  if (!auth.user) {
+    return {
+      ok: false,
+      response: Response.json(
+        { ok: false, message: "로그인이 필요합니다. 다시 로그인해주세요." },
+        { status: 401 }
+      )
+    };
+  }
+  if (auth.devBypass) return { ok: true, auth };
+  if (!auth.profile || !PROFILE_ROLES.includes(auth.role ?? "")) {
+    return {
+      ok: false,
+      response: Response.json(
+        { ok: false, message: "사내 계정 권한이 필요합니다. 관리자에게 문의해 주세요." },
+        { status: 403 }
+      )
+    };
+  }
+  return { ok: true, auth };
+}

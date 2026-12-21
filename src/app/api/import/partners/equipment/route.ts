@@ -7,6 +7,8 @@ import {
   type PartnerEquipmentDbRow,
   type PartnerEquipmentPartnerRow
 } from "@/lib/imports/partner-equipment";
+import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
+import { fetchPendingReviewQueueKeys, reviewQueueKey } from "@/lib/imports/review-queue";
 
 const EquipmentRowSchema = z.object({
   row_number: z.number().int(),
@@ -72,21 +74,30 @@ export async function POST(request: Request) {
 
     importJobId = importJob.id as string;
 
-    const [{ data: partners, error: partnerError }, { data: assets, error: assetError }] =
-      await Promise.all([
-        supabase.from("partners").select("id, company_name"),
+    const [partners, assets, pendingReviewKeys] = await Promise.all([
+      fetchAllRows<Record<string, unknown>>((from, to) =>
+        supabase.from("partners").select("id, company_name")
+          .order("id", { ascending: true }).range(from, to) as PromiseLike<{
+            data: Record<string, unknown>[] | null;
+            error: { message: string } | null;
+          }>
+      ),
+      fetchAllRows<Record<string, unknown>>((from, to) =>
         supabase
           .from("partner_assets")
           .select("id, partner_id, asset_type, spec_summary, asset_name, node_name")
-      ]);
-
-    if (partnerError) throw new Error(partnerError.message);
-    if (assetError) throw new Error(assetError.message);
+          .order("id", { ascending: true }).range(from, to) as PromiseLike<{
+            data: Record<string, unknown>[] | null;
+            error: { message: string } | null;
+          }>
+      ),
+      fetchPendingReviewQueueKeys(supabase, "partner_equipment")
+    ]);
 
     const analysis = analyzePartnerEquipmentRows(
       parsed.rows,
-      (partners ?? []) as PartnerEquipmentPartnerRow[],
-      (assets ?? []) as PartnerEquipmentDbRow[]
+      partners as unknown as PartnerEquipmentPartnerRow[],
+      assets as unknown as PartnerEquipmentDbRow[]
     );
     const analysisMap = new Map(analysis.items.map((item) => [item.row_number, item]));
 
@@ -94,6 +105,7 @@ export async function POST(request: Request) {
     let updatedCount = 0;
     let skippedCount = 0;
     let reviewCount = 0;
+    const createdAssetKeys = new Set<string>();
     const results: Array<{
       company_name: string;
       status: "created" | "updated" | "skipped" | "review";
@@ -118,16 +130,25 @@ export async function POST(request: Request) {
 
       if (item.action === "review") {
         reviewCount += 1;
-        const { error } = await supabase.from("import_review_queue").insert({
-          import_job_id: importJobId,
-          import_type: "partner_equipment",
-          row_number: row.row_number,
-          company_name: row.company_name,
-          reason: item.reason,
-          raw_data: row,
-          status: "pending"
+        const queueKey = reviewQueueKey({
+          importType: "partner_equipment",
+          rowNumber: row.row_number,
+          companyName: row.company_name,
+          reason: item.reason
         });
-        if (error) throw new Error(error.message);
+        if (!pendingReviewKeys.has(queueKey)) {
+          const { error } = await supabase.from("import_review_queue").insert({
+            import_job_id: importJobId,
+            import_type: "partner_equipment",
+            row_number: row.row_number,
+            company_name: row.company_name,
+            reason: item.reason,
+            raw_data: row,
+            status: "pending"
+          });
+          if (error) throw new Error(error.message);
+          pendingReviewKeys.add(queueKey);
+        }
 
         results.push({
           company_name: row.company_name,
@@ -145,6 +166,24 @@ export async function POST(request: Request) {
       const payload = buildAssetPayload(row, item.matched_partner_id, syncedAt, parsed.file_name);
 
       if (item.action === "create") {
+        // 같은 파일 안 동일 노드 중복 행이 두 번 생성되지 않도록 차단
+        const assetKey = [
+          item.matched_partner_id,
+          (row.node_name ?? "").trim().toLowerCase(),
+          (row.asset_type ?? "").trim().toLowerCase(),
+          (row.spec_summary ?? row.asset_name ?? "").trim().toLowerCase()
+        ].join("|");
+        if (createdAssetKeys.has(assetKey)) {
+          skippedCount += 1;
+          results.push({
+            company_name: row.company_name,
+            status: "skipped",
+            partner_id: item.matched_partner_id,
+            message: "같은 파일 내 중복 행이라 건너뜀"
+          });
+          continue;
+        }
+        createdAssetKeys.add(assetKey);
         const { error } = await supabase.from("partner_assets").insert(payload);
         if (error) throw new Error(error.message);
         createdCount += 1;

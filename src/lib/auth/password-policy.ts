@@ -14,6 +14,6 @@ export function passwordPolicyMessage(error: { message?: string } | null): strin
   return "현재 비밀번호 정책상 더 긴 초기 비밀번호가 필요합니다.";
 }
 
-export function bulkPasswordPolicyMessage(password: string): string {
-  return `현재 Supabase 비밀번호 정책상 ${password}를 사용할 수 없습니다.\n더 긴 초기 비밀번호를 입력해주세요.`;
+export function bulkPasswordPolicyMessage(): string {
+  return "현재 Supabase 비밀번호 정책상 입력한 초기 비밀번호를 사용할 수 없습니다.\n더 긴 초기 비밀번호를 입력해주세요.";
 }

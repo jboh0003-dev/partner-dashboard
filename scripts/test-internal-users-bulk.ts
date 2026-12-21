@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { isAdminOnlyApiPath } from "../src/lib/auth/roles";
 import {
   classifyInternalUserBulkRows,
-  INTERNAL_USER_BULK_PRESET,
   isOkestroEmail,
   parseInternalUserBulkText,
   summarizeBulkRows
@@ -16,7 +15,13 @@ import {
   isPasswordPolicyError
 } from "../src/lib/auth/password-policy";
 
-const parsed = parseInternalUserBulkText(INTERNAL_USER_BULK_PRESET);
+const samplePreset = [
+  "hj.ko2@okestro.com,admin",
+  "sh.kwon@okestro.com,viewer",
+  "jb.oh@okestro.com,viewer",
+  ...Array.from({ length: 30 }, (_, i) => `user${i + 1}@okestro.com,viewer`)
+].join("\n");
+const parsed = parseInternalUserBulkText(samplePreset);
 assert.equal(parsed.length, 33);
 assert.equal(parsed.every((row) => !row.error), true);
 assert.equal(parsed[0]?.email, "hj.ko2@okestro.com");
@@ -65,15 +70,12 @@ assert.equal(existingBoth[0]?.action, "existing");
 const summary = summarizeBulkRows(classified);
 assert.equal(summary.total, 33);
 assert.equal(summary.create_profile, 1);
-assert.equal(summary.create_auth, 32);
-assert.equal(summary.existing, 0);
+assert.equal(summary.create_auth, 31);
+assert.equal(summary.existing, 1);
 assert.equal(summary.errors, 0);
 
 assert.equal(isPasswordPolicyError({ message: "Password should be at least 8 characters" }), true);
-assert.equal(
-  bulkPasswordPolicyMessage("1234").includes("1234를 사용할 수 없습니다"),
-  true
-);
+assert.equal(bulkPasswordPolicyMessage().includes("1234"), false);
 
 assert.equal(isAdminOnlyApiPath("/api/admin/users/bulk", "POST"), true);
 assert.equal(isAdminOnlyApiPath("/api/admin/users/bulk", "GET"), true);
