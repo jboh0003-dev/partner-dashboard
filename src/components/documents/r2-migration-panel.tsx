@@ -1,0 +1,192 @@
+"use client";
+
+import { useRef, useState } from "react";
+
+type MigrationResponse = {
+  ok: boolean;
+  total?: number;
+  processed?: number;
+  copied?: number;
+  skipped?: number;
+  copied_bytes?: number;
+  failures?: Array<{ path: string; message: string }>;
+  next_cursor?: number | null;
+  message?: string;
+};
+
+type Progress = {
+  total: number;
+  processed: number;
+  copied: number;
+  skipped: number;
+  failed: number;
+  copiedBytes: number;
+};
+
+const emptyProgress: Progress = {
+  total: 0,
+  processed: 0,
+  copied: 0,
+  skipped: 0,
+  failed: 0,
+  copiedBytes: 0,
+};
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = units[0];
+  for (let i = 1; i < units.length && value >= 1024; i += 1) {
+    value /= 1024;
+    unit = units[i];
+  }
+  return `${value.toFixed(1)} ${unit}`;
+}
+
+async function migrateBatch(limit: number, cursor: number): Promise<MigrationResponse> {
+  const response = await fetch("/api/admin/storage/migrate-r2", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ limit, cursor }),
+  });
+  const data = (await response.json().catch(() => ({}))) as MigrationResponse;
+  if (!response.ok && !data.failures?.length) {
+    throw new Error(data.message ?? `마이그레이션 요청 실패 (HTTP ${response.status})`);
+  }
+  return data;
+}
+
+/**
+ * 관리자 전용 R2 마이그레이션 실행 패널.
+ * Supabase 원본은 삭제하지 않고 복사·검증만 한다.
+ * 먼저 5개로 시험하고, 실패가 없을 때만 50개씩 이어서 복사한다.
+ */
+export function R2MigrationPanel() {
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<Progress>(emptyProgress);
+  const [status, setStatus] = useState<string>("아직 실행하지 않았습니다.");
+  const [failureMessages, setFailureMessages] = useState<string[]>([]);
+  const runningRef = useRef(false);
+
+  async function runMigration() {
+    if (runningRef.current) return;
+    runningRef.current = true;
+    setRunning(true);
+    setProgress(emptyProgress);
+    setFailureMessages([]);
+    setStatus("먼저 5개 파일로 시험 복사 중입니다…");
+
+    let totals = { ...emptyProgress };
+    let cursor: number | null = 0;
+    let firstBatch = true;
+
+    try {
+      while (cursor !== null) {
+        const limit = firstBatch ? 5 : 50;
+        const result = await migrateBatch(limit, cursor);
+        firstBatch = false;
+
+        const failures = result.failures ?? [];
+        totals = {
+          total: result.total ?? totals.total,
+          processed: totals.processed + (result.processed ?? 0),
+          copied: totals.copied + (result.copied ?? 0),
+          skipped: totals.skipped + (result.skipped ?? 0),
+          failed: totals.failed + failures.length,
+          copiedBytes: totals.copiedBytes + (result.copied_bytes ?? 0),
+        };
+        setProgress(totals);
+
+        if (failures.length > 0) {
+          setFailureMessages(failures.map((f) => `${f.path}: ${f.message}`));
+          setStatus("실패가 발생해 중단했습니다. 원본 파일은 삭제되지 않았습니다.");
+          return;
+        }
+
+        cursor = result.next_cursor ?? null;
+        setStatus(
+          cursor === null
+            ? "복사가 완료됐습니다. 원본 파일은 그대로 남아 있습니다."
+            : `복사 중입니다… ${totals.processed.toLocaleString()} / ${totals.total.toLocaleString()}개 처리`,
+        );
+      }
+    } catch (error) {
+      setStatus(
+        error instanceof Error
+          ? `중단됐습니다: ${error.message}`
+          : "마이그레이션 중 오류가 발생해 중단했습니다.",
+      );
+    } finally {
+      runningRef.current = false;
+      setRunning(false);
+    }
+  }
+
+  const percent =
+    progress.total > 0 ? Math.min(100, Math.round((progress.processed / progress.total) * 100)) : 0;
+
+  return (
+    <section className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Cloudflare R2 파일 이전</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Supabase 문서를 R2로 복사하고 크기·해시를 검증합니다. 원본은 삭제하지 않으며,
+            이미 복사된 파일은 건너뜁니다.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={runMigration}
+          disabled={running}
+          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {running ? "이전 중…" : "R2로 파일 이전 시작"}
+        </button>
+      </div>
+
+      <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+        <div className="h-full bg-emerald-500 transition-all" style={{ width: `${percent}%` }} />
+      </div>
+
+      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+        <div>
+          <dt className="text-slate-500">처리</dt>
+          <dd className="font-semibold text-slate-900">
+            {progress.processed.toLocaleString()}
+            {progress.total > 0 ? ` / ${progress.total.toLocaleString()}` : ""}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">복사</dt>
+          <dd className="font-semibold text-slate-900">{progress.copied.toLocaleString()}개</dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">건너뜀</dt>
+          <dd className="font-semibold text-slate-900">{progress.skipped.toLocaleString()}개</dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">실패</dt>
+          <dd className="font-semibold text-slate-900">{progress.failed.toLocaleString()}개</dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">복사 용량</dt>
+          <dd className="font-semibold text-slate-900">{formatBytes(progress.copiedBytes)}</dd>
+        </div>
+      </dl>
+
+      <p className="mt-3 text-sm text-slate-700" role="status">
+        {status}
+      </p>
+
+      {failureMessages.length > 0 && (
+        <ul className="mt-3 max-h-40 list-disc overflow-auto rounded-lg bg-red-50 p-3 pl-7 text-sm text-red-700">
+          {failureMessages.map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
