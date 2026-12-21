@@ -49,3 +49,15 @@ squash 전까지는 **스키마 변경이 있을 때만** 새 migration을 추�
 `partner_no` / 사업자번호가 이미 존재하면 **신규 insert 금지** (중복 의심 또는 update).
 
 Unique index(`partner_no`, `business_number`)는 **DB 중복 정리 후** partial unique로 적용 예정입니다.
+
+## 시스템 개편 1단계: 기반 다지기 (2026-12-21)
+
+동작 변경 없이 재현성·재구축 가능성만 확보한 단계.
+
+- `package.json`의 `latest` 의존성 14개를 `package-lock.json` 설치 버전 기준 `^` 범위로 고정. lock 루트 항목도 함께 동기화해 설치 결과는 동일.
+- 마이그레이션에 정의 없이 코드가 참조하던 객체 복원 파일 추가:
+  `supabase/migrations/20261221190000_restore_missing_schema_objects.sql`
+  (`training_registrations`, `partner_document_verified_import_entries`,
+  RPC `partner_storage_usage_bytes`, `partner-policy-documents` 버킷).
+  재실행 안전하게 작성했고, 운영 DB 적용 전 실제 스키마 대조가 필요하다.
+- `.env.local.example`에 코드에서 사용하는 환경변수 이름 전체와 용도 기록 (값 없음).
