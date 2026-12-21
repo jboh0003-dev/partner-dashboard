@@ -15,3 +15,8 @@ scripts/output/*.csv
 tmp-policy.pptx
 tmp-platinum-verify/
 tmp-pipeline-260805.xlsx
+# generated outputs / local artifacts
+tmp/
+scripts/*.pdf
+scripts/*.docx
+*.tsbuildinfo
