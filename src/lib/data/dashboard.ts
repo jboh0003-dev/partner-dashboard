@@ -135,6 +135,7 @@ export const fetchDashboardStats = cache(async (): Promise<DashboardStats> => {
       .from("partners")
       .select(DASHBOARD_PARTNER_SELECT)
       .is("deleted_at", null)
+      .order("id", { ascending: true })
       .range(from, to)
   );
 

@@ -203,6 +203,7 @@ async function fetchSnapshotOpportunityRows(
       .from("partner_pipeline_opportunities")
       .select(columns)
       .eq("snapshot_id", snapshotId)
+      .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
     if (error) break;
     const batch = (data ?? []) as unknown as Record<string, unknown>[];

@@ -118,7 +118,12 @@ export function PartnerDocumentAddModal({
       return;
     }
 
-    const optimized = await optimizePartnerUploadFile(file);
+    const optimized = await optimizePartnerUploadFile(file).catch(() => null);
+    if (!optimized) {
+      setError("파일 처리에 실패했습니다. 다른 파일로 다시 시도해 주세요.");
+      setSaving(false);
+      return;
+    }
     const response = await fetch(`/api/partners/${partnerId}/documents`, {
       method: "POST",
       body: (() => {
@@ -137,9 +142,9 @@ export function PartnerDocumentAddModal({
         );
         return formData;
       })()
-    });
+    }).catch(() => null);
 
-    const json = (await response.json().catch(() => null)) as {
+    const json = (response ? await response.json().catch(() => null) : null) as {
       ok?: boolean;
       message?: string;
       warnings?: string[];
@@ -147,8 +152,8 @@ export function PartnerDocumentAddModal({
 
     setSaving(false);
 
-    if (!response.ok || !json?.ok) {
-      setError(json?.message ?? "문서 업로드에 실패했습니다.");
+    if (!response?.ok || !json?.ok) {
+      setError(json?.message ?? (response ? "저장에 실패했습니다." : "문서 업로드에 실패했습니다. 네트워크 연결을 확인해 주세요."));
       return;
     }
 

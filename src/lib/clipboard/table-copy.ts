@@ -1,3 +1,10 @@
+import { normalizePhoneInput } from "@/lib/contacts/phone-normalize";
+
+/** TSV 셀: 탭·줄바꿈이 열/행을 밀지 않게 공백으로 치환 */
+function tsvCell(value: string | null | undefined): string {
+  return String(value ?? "").replace(/[\t\r\n]+/g, " ").trim();
+}
+
 export type CopyableRow = {
   id: string;
   partnerNo?: string | null;
@@ -53,7 +60,7 @@ export function extractUniquePhones(rows: CopyableRow[]): string[] {
     if (!key) continue;
     if (seen.has(key)) continue;
     seen.add(key);
-    phones.push(phone);
+    phones.push(normalizePhoneInput(phone)?.display_phone ?? phone);
   }
 
   return phones;
@@ -100,7 +107,7 @@ export function formatCompanyNameEmailTsv(rows: CopyableRow[]): string {
     const key = normalizeEmailKey(email);
     if (seen.has(key)) continue;
     seen.add(key);
-    lines.push(`${company}\t${name}\t${email}`);
+    lines.push([company, name, email].map(tsvCell).join("\t"));
   }
 
   return lines.join("\n");
@@ -119,7 +126,7 @@ export function formatPartnerNoCompanyNameEmailTsv(rows: CopyableRow[]): string 
     const key = normalizeEmailKey(email);
     if (seen.has(key)) continue;
     seen.add(key);
-    lines.push(`${partnerNo ?? ""}\t${company}\t${name}\t${email}`);
+    lines.push([partnerNo ?? "", company, name, email].map(tsvCell).join("\t"));
   }
 
   return lines.join("\n");
@@ -130,9 +137,9 @@ export function formatSelectedRowsTsv(
   headers: readonly string[],
   getValues: (row: CopyableRow) => string[]
 ): string {
-  const lines = [headers.join("\t")];
+  const lines = [headers.map(tsvCell).join("\t")];
   for (const row of rows) {
-    lines.push(getValues(row).map((value) => value ?? "").join("\t"));
+    lines.push(getValues(row).map(tsvCell).join("\t"));
   }
   return lines.join("\n");
 }

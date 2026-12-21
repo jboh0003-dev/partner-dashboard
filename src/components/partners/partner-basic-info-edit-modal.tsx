@@ -131,17 +131,17 @@ export function PartnerBasicInfoEditModal({
         main_phone: form.main_phone || null,
         memo: form.memo || null
       })
-    });
+    }).catch(() => null);
 
-    const json = (await response.json().catch(() => null)) as {
+    const json = (response ? await response.json().catch(() => null) : null) as {
       ok?: boolean;
       message?: string;
       partner?: Partner;
     } | null;
     setSaving(false);
 
-    if (!response.ok || !json?.ok) {
-      setError(json?.message ?? "저장에 실패했습니다.");
+    if (!response?.ok || !json?.ok) {
+      setError(json?.message ?? (response ? "저장에 실패했습니다." : "저장에 실패했습니다. 네트워크 연결을 확인해 주세요."));
       return;
     }
 

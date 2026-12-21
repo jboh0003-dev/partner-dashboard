@@ -243,9 +243,9 @@ export function PartnerContactFormModal({
       method: isEdit ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
-    });
+    }).catch(() => null);
 
-    const json = (await response.json().catch(() => null)) as {
+    const json = (response ? await response.json().catch(() => null) : null) as {
       ok?: boolean;
       message?: string;
       warnings?: string[];
@@ -253,8 +253,8 @@ export function PartnerContactFormModal({
 
     setSaving(false);
 
-    if (!response.ok || !json?.ok) {
-      setError(json?.message ?? "저장에 실패했습니다.");
+    if (!response?.ok || !json?.ok) {
+      setError(json?.message ?? (response ? "저장에 실패했습니다." : "저장에 실패했습니다. 네트워크 연결을 확인해 주세요."));
       return;
     }
 

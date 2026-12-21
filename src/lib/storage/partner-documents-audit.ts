@@ -249,6 +249,7 @@ export async function fetchPartnerDocumentsForAudit(
       .select(
         "id, partner_id, document_type, storage_path, file_path, file_name, file_hash, file_size, is_primary, is_duplicate, is_active, deleted_at, created_at, partners(company_name, deleted_at)"
       )
+      .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
     if (error) throw new Error(error.message);
     const page = data ?? [];

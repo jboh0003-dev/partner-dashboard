@@ -69,6 +69,7 @@ async function fetchAllPartners() {
       .from("partners")
       .select(PARTNER_SELECT)
       .is("deleted_at", null)
+      .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
 
     if (error) throw new Error(error.message);

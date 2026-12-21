@@ -28,6 +28,7 @@ export async function fetchAllPartners(supabase: SupabaseClient) {
       .from("partners")
       .select("id, company_name, external_no")
       .is("deleted_at", null)
+      .order("id", { ascending: true })
       .range(from, to)
   );
 }
@@ -41,6 +42,7 @@ export async function fetchAllCanonicalContacts(supabase: SupabaseClient) {
       )
       .is("deleted_at", null)
       .is("merged_into_contact_id", null)
+      .order("id", { ascending: true })
       .range(from, to)
   );
 }

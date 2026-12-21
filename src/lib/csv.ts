@@ -4,6 +4,8 @@ export type CsvRow = Record<string, CsvCell>;
 const QUOTE_TARGET = /[",\r\n]/;
 
 function escapeCell(value: string): string {
+  // 엑셀 수식 인젝션 방어: =,+,-,@ 로 시작하면 텍스트로 강제
+  if (/^[=+\-@]/.test(value)) value = `'${value}`;
   if (QUOTE_TARGET.test(value)) {
     return `"${value.replace(/"/g, '""')}"`;
   }
@@ -22,7 +24,7 @@ export function buildCsv(rows: CsvRow[]): string {
     return "\uFEFF";
   }
 
-  const headers = Object.keys(rows[0]);
+  const headers = [...new Set(rows.flatMap((row) => Object.keys(row)))];
   const headerLine = headers.map((header) => escapeCell(header)).join(",");
   const bodyLines = rows.map((row) =>
     headers.map((header) => escapeCell(normalize(row[header]))).join(",")

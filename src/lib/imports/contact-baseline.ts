@@ -95,6 +95,7 @@ export async function excludeContactsNotInBaseline(
       .select("id, source_file, contact_source, role_raw, review_reason")
       .is("deleted_at", null)
       .is("merged_into_contact_id", null)
+      .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
     if (fetchError) throw new Error(fetchError.message);
     const rows = (data ?? []) as typeof allContacts;

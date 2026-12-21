@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { inferPartnerAddressLocation } from "@/lib/partners/address-location";
+import { formatBusinessNumberDisplay } from "@/lib/partner-application/contract-dates";
+import { normalizePhoneInput } from "@/lib/contacts/phone-normalize";
 import { getDisplayPartnerGradeLabel } from "@/lib/partners/grade";
 import { filterSamplePartners } from "@/lib/partners/sample-filter";
 import type { Partner, PartnerContact } from "@/types/partner";
@@ -38,7 +40,7 @@ export const CONTRACT_STATUS_HEADERS = [
   "보안서약서 제출자",
   "26년 3월",
   "26년2월",
-  "25년1월",
+  "26년1월",
   "25년11월",
   "25년9월",
   "25년8월",
@@ -69,12 +71,26 @@ function clean(value: unknown): string {
     .trim();
 }
 
+const SENTINEL_VALUES = new Set(["-", "—", "(명)", "(억)", "명", "억", "미입력"]);
+
 function first(...values: unknown[]): string {
   for (const value of values) {
     const text = clean(value);
-    if (text) return text;
+    if (text && !SENTINEL_VALUES.has(text)) return text;
   }
   return "";
+}
+
+/** 인원수 칸: "(명)" 센티넬은 빈값, "10명"은 헤더 단위와 중복이라 숫자만 */
+function countValue(...values: unknown[]): string {
+  const text = first(...values);
+  if (!text) return "";
+  return text.replace(/\s*명$/, "").trim();
+}
+
+function formatPhone(value: string): string {
+  if (!value) return "";
+  return normalizePhoneInput(value)?.display_phone ?? value;
 }
 
 function formatDate(value: unknown): string {
@@ -399,7 +415,7 @@ export async function fetchContractStatusExportRows(
       originalGrade || effectiveGrade,
       gradeChange,
       first(p.okestro_owner, p.sales_owner),
-      first(p.business_number, application?.business_registration_number, appCompany.business_registration_number),
+      formatBusinessNumberDisplay(first(p.business_number, application?.business_registration_number, appCompany.business_registration_number)),
       first(p.website, application?.website, appCompany.website),
       first(p.ceo_name, application?.representative_name, appCompany.representative_name),
       first(p.region_group, inferred.regionGroup),
@@ -408,15 +424,15 @@ export async function fetchContractStatusExportRows(
       address,
       contact.name,
       contact.position,
-      contact.phone,
+      formatPhone(contact.phone),
       contact.email,
       "",
       revenueToEok(first(p.revenue_2023, application?.revenue, appCompany.revenue)),
-      first(p.employee_count, application?.total_employees, appCompany.total_employees),
+      countValue(p.employee_count, application?.total_employees, appCompany.total_employees),
       first(p.credit_rating, application?.credit_grade, appCompany.credit_grade),
       "",
-      first(p.dedicated_sales_count, application?.dedicated_sales_count, appCompany.dedicated_sales_count),
-      first(p.dedicated_engineer_count, application?.dedicated_technical_count, appCompany.dedicated_technical_count),
+      countValue(p.dedicated_sales_count, application?.dedicated_sales_count, appCompany.dedicated_sales_count),
+      countValue(p.dedicated_engineer_count, application?.dedicated_technical_count, appCompany.dedicated_technical_count),
       docs.contract ? "완료" : "",
       docs.registration ? "O" : "",
       "",
@@ -431,7 +447,7 @@ export async function fetchContractStatusExportRows(
       "",
       trainingValue(monthlyMap, partnerId, 2026, 3),
       trainingValue(monthlyMap, partnerId, 2026, 2),
-      trainingValue(monthlyMap, partnerId, 2025, 1),
+      trainingValue(monthlyMap, partnerId, 2026, 1),
       trainingValue(monthlyMap, partnerId, 2025, 11),
       trainingValue(monthlyMap, partnerId, 2025, 9),
       trainingValue(monthlyMap, partnerId, 2025, 8),

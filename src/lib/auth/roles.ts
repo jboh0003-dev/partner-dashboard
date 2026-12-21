@@ -65,6 +65,8 @@ export function isPublicApplicantPath(pathname: string): boolean {
 export function isViewerAllowedApiMutation(pathname: string): boolean {
   if (pathname.startsWith("/api/public/")) return true;
   if (pathname === "/api/account/password") return true;
+  // Partner Agent는 viewer 허용(역할 정의). 조회성 POST라 mutation 차단에서 제외.
+  if (pathname === "/api/ai/chat") return true;
   return false;
 }
 
