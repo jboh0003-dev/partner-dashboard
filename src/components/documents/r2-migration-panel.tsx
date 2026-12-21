@@ -171,9 +171,16 @@ export function R2MigrationPanel() {
     }
   }
 
+  const [cleanupArmed, setCleanupArmed] = useState(false);
+
   async function runCleanup() {
     if (runningRef.current) return;
-    if (!window.confirm("R2 사본과 크기·해시가 일치하는 파일만 Supabase 원본에서 삭제합니다. 계속할까요?")) return;
+    if (!cleanupArmed) {
+      setCleanupArmed(true);
+      setCleanupStatus("R2 사본과 크기·해시가 일치하는 파일만 삭제합니다. 버튼을 한 번 더 누르면 시작합니다.");
+      return;
+    }
+    setCleanupArmed(false);
     runningRef.current = true;
     setRunning(true);
     setCleanupProgress(emptyCleanupProgress);
@@ -260,7 +267,7 @@ export function R2MigrationPanel() {
             disabled={running}
             className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {running ? "처리 중…" : "Supabase 원본 삭제"}
+            {running ? "처리 중…" : cleanupArmed ? "정말 삭제 시작" : "Supabase 원본 삭제"}
           </button>
         </div>
       </div>
