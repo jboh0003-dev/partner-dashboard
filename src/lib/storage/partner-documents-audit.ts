@@ -5,6 +5,7 @@
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { PARTNER_DOCUMENTS_BUCKET, DOCUMENT_TYPE_LABEL } from "@/lib/documents/constants";
+import { isR2Configured, listPartnerDocumentObjectsR2 } from "@/lib/storage/partner-documents-storage";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -157,8 +158,18 @@ async function listAllAtPrefix(supabase: SupabaseClient, prefix: string): Promis
 }
 
 export async function listPartnerDocumentStorageObjects(
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  options: { source?: "auto" | "supabase" } = {}
 ): Promise<StorageObjectInfo[]> {
+  if (options.source !== "supabase" && isR2Configured()) {
+    const objects = await listPartnerDocumentObjectsR2();
+    return objects.map((o) => {
+      const parsed = parsePath(o.path);
+      return { path: o.path, id: o.path, partner_id: parsed.partner_id,
+        document_type: parsed.document_type, filename: parsed.filename,
+        size_bytes: o.size_bytes, created_at: o.created_at, etag: o.etag, mimetype: null };
+    });
+  }
   const results: StorageObjectInfo[] = [];
   const roots = await listAllAtPrefix(supabase, "");
 

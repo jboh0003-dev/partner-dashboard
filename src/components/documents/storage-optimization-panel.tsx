@@ -1,4 +1,5 @@
 "use client";
+import { uploadToPreparedTarget } from "@/lib/documents/upload-to-prepared";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -102,7 +103,8 @@ async function replaceCandidate(
   const prepare = await readUploadApiJson<{
     ok: boolean;
     path: string;
-    token: string;
+    token?: string;
+    upload_url?: string;
     message?: string;
   }>(await fetch("/api/admin/storage/optimization", {
     method: "POST",
@@ -113,12 +115,7 @@ async function replaceCandidate(
     })
   }));
 
-  const { error: uploadError } = await createClient()
-    .storage.from("partner-documents")
-    .uploadToSignedUrl(prepare.path, prepare.token, optimized, {
-      contentType: contentType(optimized)
-    });
-  if (uploadError) throw new Error("압축본 업로드 실패: " + uploadError.message);
+  await uploadToPreparedTarget(prepare, optimized, contentType(optimized));
 
   const finalized = await readUploadApiJson<{
     ok: boolean;

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { readPartnerStorageBudget, requirePartnerStorageBudget } from "@/lib/storage/upload-budget";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
+import { createPartnerDocumentSignedUpload } from "@/lib/storage/partner-documents-storage";
 import { isSafeStorageObjectKey } from "@/lib/documents/storage-path";
 
 export const runtime = "nodejs";
@@ -99,10 +99,9 @@ export async function POST(request: Request) {
     const path = String(doc.partner_id) + "/" + String(doc.document_type) +
       "/optimized-" + crypto.randomUUID() + "." + ext;
     if (!isSafeStorageObjectKey(path)) throw new Error("Storage 경로 검증 실패");
-    const { data, error: signedError } = await supabase.storage
-      .from(PARTNER_DOCUMENTS_BUCKET).createSignedUploadUrl(path);
-    if (signedError || !data?.token) throw new Error(signedError?.message ?? "업로드 URL 생성 실패");
-    return NextResponse.json({ ok: true, path, token: data.token });
+    const { data, error: signedError } = await createPartnerDocumentSignedUpload(supabase, path);
+    if (signedError || !data) throw new Error(signedError ?? "업로드 URL 생성 실패");
+    return NextResponse.json({ ok: true, path: data.path, token: data.token, upload_url: data.upload_url, storage: data.storage });
   } catch (error) {
     return NextResponse.json({ ok: false, message: error instanceof Error ? error.message : "압축본 업로드 준비 실패" }, { status: 400 });
   }

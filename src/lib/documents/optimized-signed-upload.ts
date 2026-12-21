@@ -1,5 +1,4 @@
-import { createClient } from "@/lib/supabase/client";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
+import { uploadToPreparedTarget } from "@/lib/documents/upload-to-prepared";
 import { optimizePartnerUploadFile } from "@/lib/documents/optimize-upload-file";
 import { readUploadApiJson } from "@/lib/imports/read-upload-api-json";
 
@@ -77,6 +76,7 @@ export async function uploadOptimizedPartnerDocument(
     document_id?: string;
     path?: string;
     token?: string;
+    upload_url?: string;
     message?: string;
   }>(await fetch(endpoint + "/prepare", {
     method: "POST",
@@ -94,14 +94,9 @@ export async function uploadOptimizedPartnerDocument(
       documentId: prepare.document_id
     };
   }
-  if (!prepare.path || !prepare.token) throw new Error("보안 업로드 경로가 없습니다.");
-
-  const { error } = await createClient().storage
-    .from(PARTNER_DOCUMENTS_BUCKET)
-    .uploadToSignedUrl(prepare.path, prepare.token, file, {
-      contentType: meta.content_type
-    });
-  if (error) throw new Error("Storage 업로드 실패: " + error.message);
+  if (!prepare.path || (!prepare.token && !prepare.upload_url)) throw new Error("보안 업로드 경로가 없습니다.");
+  await uploadToPreparedTarget(
+    { path: prepare.path, token: prepare.token, upload_url: prepare.upload_url }, file, meta.content_type);
 
   const finalized = await readUploadApiJson<{
     ok: boolean;

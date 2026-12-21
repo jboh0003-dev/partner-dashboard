@@ -7,7 +7,7 @@ import { hasPdfDigitalSignature } from "@/lib/documents/pdf-signature";
 import JSZip from "jszip";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
+import { downloadPartnerDocument, removePartnerDocuments } from "@/lib/storage/partner-documents-storage";
 import { isSafeStorageObjectKey } from "@/lib/documents/storage-path";
 import { readPartnerStorageBudget } from "@/lib/storage/upload-budget";
 
@@ -93,9 +93,8 @@ export async function POST(request: Request) {
     }
     if (!sourcePath || input.path === sourcePath) throw new Error("원본 경로를 보호할 수 없습니다.");
 
-    const bucket = supabase.storage.from(PARTNER_DOCUMENTS_BUCKET);
     const [origResponse, newResponse] = await Promise.all([
-      bucket.download(sourcePath), bucket.download(input.path)
+      downloadPartnerDocument(supabase, sourcePath), downloadPartnerDocument(supabase, input.path)
     ]);
     if (!origResponse.data || !newResponse.data || origResponse.error || newResponse.error) {
       throw new Error("원본 또는 압축본을 다운로드할 수 없어 교체를 취소했습니다.");
@@ -133,7 +132,7 @@ export async function POST(request: Request) {
     ]);
     let removedOriginal = false;
     if (!refA.error && !refB.error && refA.count === 0 && refB.count === 0) {
-      removedOriginal = !(await bucket.remove([sourcePath])).error;
+      removedOriginal = !(await removePartnerDocuments(supabase, [sourcePath])).error;
     }
     revalidatePath("/dashboard/documents");
     revalidatePath("/dashboard/partners/" + doc.partner_id);
@@ -156,9 +155,8 @@ export async function POST(request: Request) {
             .eq("file_path", stagedPath)
         ]);
         if (!a.error && !b.error && a.count === 0 && b.count === 0) {
-          const { error: removeError } = await cleanup.storage
-            .from(PARTNER_DOCUMENTS_BUCKET).remove([stagedPath]);
-          if (removeError) console.error("[storage-optimize] staging cleanup failed", removeError.message);
+          const { error: removeError } = await removePartnerDocuments(cleanup, [stagedPath]);
+          if (removeError) console.error("[storage-optimize] staging cleanup failed", removeError);
         }
       } catch (cleanupError) {
         console.error("[storage-optimize] staging cleanup failed", cleanupError);

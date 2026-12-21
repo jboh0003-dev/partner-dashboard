@@ -4,7 +4,6 @@ import {
   ALLOWED_DOCUMENT_EXTENSIONS,
   DOCUMENT_TYPES,
   MAX_DOCUMENT_FILE_SIZE,
-  PARTNER_DOCUMENTS_BUCKET
 } from "@/lib/documents/constants";
 import {
   computeFileHash,
@@ -14,6 +13,7 @@ import {
   removeDocumentStorage,
   usesCanonicalTypeStorage
 } from "@/lib/documents/document-lifecycle";
+import { createPartnerDocumentSignedUpload, downloadPartnerDocument, partnerDocumentExists } from "@/lib/storage/partner-documents-storage";
 import {
   isSafeStorageObjectKey,
   resolveCanonicalUploadStoragePath,
@@ -44,7 +44,9 @@ export type DirectDocumentPrepareResult =
       ok: true;
       reused: false;
       path: string;
-      token: string;
+      token?: string;
+      upload_url?: string;
+      storage: "r2" | "supabase";
     }
   | { ok: false; message: string };
 
@@ -144,40 +146,16 @@ export async function preparePartnerDocumentDirectUpload(
     return { ok: false, message: "안전한 Storage 경로를 생성하지 못했습니다." };
   }
 
-  const { data, error } = await supabase.storage
-    .from(PARTNER_DOCUMENTS_BUCKET)
-    .createSignedUploadUrl(target.storagePath, { upsert: true });
-
-  if (error || !data?.token) {
-    return {
-      ok: false,
-      message: error?.message ?? "업로드 URL 생성에 실패했습니다."
-    };
-  }
-
-  return {
-    ok: true,
-    reused: false,
-    path: target.storagePath,
-    token: data.token
-  };
+  const { data, error } = await createPartnerDocumentSignedUpload(supabase, target.storagePath);
+  if (error || !data) return { ok: false, message: error ?? "업로드 URL 생성에 실패했습니다." };
+  return { ok: true, reused: false, path: data.path, token: data.token, upload_url: data.upload_url, storage: data.storage };
 }
 
 async function verifyStorageObject(
   supabase: SupabaseClient,
   storagePath: string
 ): Promise<boolean> {
-  const parts = storagePath.split("/");
-  const filename = parts.pop();
-  const folder = parts.join("/");
-  if (!filename || !folder) return false;
-
-  const { data, error } = await supabase.storage
-    .from(PARTNER_DOCUMENTS_BUCKET)
-    .list(folder, { limit: 100, search: filename });
-
-  if (error) return false;
-  return (data ?? []).some((item) => item.name === filename);
+  return partnerDocumentExists(supabase, storagePath);
 }
 
 export async function finalizePartnerDocumentDirectUpload(
@@ -203,11 +181,9 @@ export async function finalizePartnerDocumentDirectUpload(
 
   // List-only checks cannot detect truncated, corrupt or wrongly uploaded bytes.
   // Download the staged object and compare SHA-256 before any DB pointer moves.
-  const { data: stagedBlob, error: downloadError } = await supabase.storage
-    .from(PARTNER_DOCUMENTS_BUCKET)
-    .download(input.storagePath);
+  const { data: stagedBlob, error: downloadError } = await downloadPartnerDocument(supabase, input.storagePath);
   if (downloadError || !stagedBlob) {
-    return { ok: false, message: downloadError?.message ?? "저장된 파일을 재다운로드할 수 없습니다." };
+    return { ok: false, message: downloadError ?? "저장된 파일을 재다운로드할 수 없습니다." };
   }
   if (stagedBlob.size !== input.fileSize) {
     return { ok: false, message: "업로드 파일 크기 검증에 실패했습니다." };

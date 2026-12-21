@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
+import { removePartnerDocuments } from "@/lib/storage/partner-documents-storage";
 import {
   isMultiDocumentAllowed,
   isVisibleDocument,
@@ -63,7 +63,8 @@ export async function removeDocumentStorage(
     return { ok: false, path, error: "유효하지 않은 Storage 경로입니다." };
   }
 
-  const { error } = await supabase.storage.from(PARTNER_DOCUMENTS_BUCKET).remove([path]);
+  const { error: removeError } = await removePartnerDocuments(supabase, [path]);
+  const error = removeError ? { message: removeError } : null;
   if (error) {
     if (isStorageNotFoundError(error.message)) {
       return { ok: true, path };

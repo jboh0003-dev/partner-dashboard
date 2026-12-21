@@ -1,11 +1,11 @@
 "use client";
+import { uploadToPreparedTarget } from "@/lib/documents/upload-to-prepared";
 
 import { UploadDropArea } from "@/components/upload/upload-drop-area";
 import { useMemo, useState } from "react";
 import JSZip from "jszip";
 import { CheckCircle2, Loader2, UploadCloud, AlertTriangle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
 
 const BATCH_ID = "2026_refresh_20261020";
 
@@ -196,12 +196,7 @@ export function Verified2026DocumentUpload() {
           const uploadFile = new File([blob], expected.canonical_name, {
             type: contentType
           });
-          const { error: uploadError } = await supabase.storage
-            .from(PARTNER_DOCUMENTS_BUCKET)
-            .uploadToSignedUrl(prepared.path, prepared.token, uploadFile, {
-              contentType
-            });
-          if (uploadError) throw new Error(uploadError.message);
+          await uploadToPreparedTarget(prepared, uploadFile, contentType);
 
           const finalizeResponse = await fetch(
             `/api/partners/${expected.partner_id}/documents/direct-upload/finalize`,

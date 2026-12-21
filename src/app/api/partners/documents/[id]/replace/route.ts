@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
+import { downloadPartnerDocument, removePartnerDocuments, uploadPartnerDocument } from "@/lib/storage/partner-documents-storage";
 import { computeFileHash } from "@/lib/documents/document-lifecycle";
 import { isSafeStorageObjectKey, resolveUploadStoragePath } from "@/lib/documents/storage-path";
 import { optimizePartnerUploadFile } from "@/lib/documents/optimize-upload-file";
@@ -55,15 +55,12 @@ export async function POST(
     if (!isSafeStorageObjectKey(path) || path === originalPath) {
       throw new Error("기존 파일과 구분되는 안전한 Storage 경로를 생성하지 못했습니다.");
     }
-    const bucket = supabase.storage.from(PARTNER_DOCUMENTS_BUCKET);
-    const { error: uploadError } = await bucket.upload(path, buffer, {
-      upsert: false,
-      contentType: storedFile.type || input.type || "application/octet-stream"
-    });
-    if (uploadError) throw new Error(uploadError.message);
+    const { error: uploadError } = await uploadPartnerDocument(supabase, path, buffer,
+      storedFile.type || input.type || "application/octet-stream", { upsert: false });
+    if (uploadError) throw new Error(uploadError);
 
     // The old document remains untouched until full download integrity is proved.
-    const { data: resultBlob, error: downloadError } = await bucket.download(path);
+    const { data: resultBlob, error: downloadError } = await downloadPartnerDocument(supabase, path);
     if (downloadError || !resultBlob) {
       throw new Error("교체 파일을 재다운로드하지 못했습니다. 기존 문서는 유지했습니다.");
     }
@@ -103,7 +100,7 @@ export async function POST(
         supabase.from("partner_documents").select("id", { count: "exact", head: true }).eq("file_path", originalPath)
       ]);
       if (!refsA.error && !refsB.error && (refsA.count ?? 0) === 0 && (refsB.count ?? 0) === 0) {
-        const { error: oldError } = await bucket.remove([originalPath]);
+        const { error: oldError } = await removePartnerDocuments(supabase, [originalPath]);
         oldDeleted = !oldError;
       }
     }

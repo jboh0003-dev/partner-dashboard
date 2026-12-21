@@ -1,6 +1,6 @@
 import { readArchivedDocument } from '@/lib/recovery/blob-storage';
 import { database } from "@/lib/recovery/database";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
+import { downloadPartnerDocument } from "@/lib/storage/partner-documents-storage";
 import {
   getDocumentContentType,
   getDocumentDownloadFileName,
@@ -160,14 +160,14 @@ export async function downloadPartnerDocumentBlob(document: PartnerDocumentRecor
   // version of a document, so they must never mask a successfully updated
   // primary object after compression or replacement.
   const supabase = createAdminClient();
-  const { data, error } = await supabase.storage.from(PARTNER_DOCUMENTS_BUCKET).download(storagePath);
+  const { data, error } = await downloadPartnerDocument(supabase, storagePath);
   if (!error && data) return { blob: data, error: undefined };
 
   // Preserve outage recovery for genuinely unavailable primary objects.
   // Never replace the primary file with backup bytes.
   const backup = await readDocumentBackup(document, storagePath);
   if (backup) return { blob: backup, error: undefined };
-  return { blob: null as Blob | null, error: error?.message ?? "파일을 불러오지 못했습니다." };
+  return { blob: null as Blob | null, error: error ?? "파일을 불러오지 못했습니다." };
 }
 
 export function buildContentDisposition(

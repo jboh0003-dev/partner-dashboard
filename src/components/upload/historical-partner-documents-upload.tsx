@@ -1,4 +1,5 @@
 "use client";
+import { uploadToPreparedTarget } from "@/lib/documents/upload-to-prepared";
 
 import { UploadDropArea } from "@/components/upload/upload-drop-area";
 import { useMemo, useState } from "react";
@@ -6,7 +7,6 @@ import JSZip from "jszip";
 import { AlertTriangle, CheckCircle2, Loader2, UploadCloud } from "lucide-react";
 import { parsePartnerDocumentFile } from "@/lib/documents/parse-metadata";
 import { createClient } from "@/lib/supabase/client";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
 
 type MatchItem = ReturnType<typeof parsePartnerDocumentFile> & {
   matched_partner_id: string | null;
@@ -331,12 +331,7 @@ export function HistoricalPartnerDocumentsUpload() {
           const uploadFile = new File([await c.file.arrayBuffer()], canonical, {
             type: contentTypeFor(canonical)
           });
-          const { error: uploadError } = await supabase.storage
-            .from(PARTNER_DOCUMENTS_BUCKET)
-            .uploadToSignedUrl(prepared.path, prepared.token, uploadFile, {
-              contentType: contentTypeFor(canonical)
-            });
-          if (uploadError) throw new Error(uploadError.message);
+          await uploadToPreparedTarget(prepared, uploadFile, contentTypeFor(canonical));
 
           const finalizeResponse = await fetch(
             `/api/partners/${m.matched_partner_id}/documents/direct-upload/finalize`,

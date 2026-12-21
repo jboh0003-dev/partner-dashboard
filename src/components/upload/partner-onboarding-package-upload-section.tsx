@@ -21,7 +21,6 @@ import {
   ALLOWED_DOCUMENT_EXTENSIONS,
   DOCUMENT_TYPE_LABEL,
   MAX_DOCUMENT_FILE_SIZE,
-  PARTNER_DOCUMENTS_BUCKET,
   type DocumentType
 } from "@/lib/documents/constants";
 import { buildAutoDisplayName } from "@/lib/documents/display";

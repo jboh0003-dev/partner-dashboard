@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { syncContactDetails } from "@/lib/contacts/contact-details";
 import { normalizePersonName } from "@/lib/contacts/person-key";
 import { normalizePhoneInput } from "@/lib/contacts/phone-normalize";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
+import { removePartnerDocuments, uploadPartnerDocument } from "@/lib/storage/partner-documents-storage";
 import { computeFileHash } from "@/lib/documents/document-lifecycle";
 import { buildDocumentStoragePath } from "@/lib/documents/storage-path";
 import {
@@ -374,13 +374,9 @@ async function saveApplicationDocument(
   const ext = fileName.split(".").pop()?.toLowerCase() || "xlsx";
   const storagePath = buildDocumentStoragePath(partnerId, "partner_application", ext);
 
-  const { error: uploadError } = await supabase.storage
-    .from(PARTNER_DOCUMENTS_BUCKET)
-    .upload(storagePath, fileBuffer, {
-      upsert: false,
-      contentType: contentType || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    });
-  if (uploadError) throw new Error(uploadError.message);
+  const { error: uploadError } = await uploadPartnerDocument(supabase, storagePath, fileBuffer,
+    contentType || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", { upsert: false });
+  if (uploadError) throw new Error(uploadError);
 
   const { data: inserted, error } = await supabase
     .from("partner_documents")
@@ -405,7 +401,7 @@ async function saveApplicationDocument(
     .single();
 
   if (error || !inserted) {
-    await supabase.storage.from(PARTNER_DOCUMENTS_BUCKET).remove([storagePath]);
+    await removePartnerDocuments(supabase, [storagePath]);
     throw new Error(error?.message ?? "신청서 문서 저장 실패");
   }
 

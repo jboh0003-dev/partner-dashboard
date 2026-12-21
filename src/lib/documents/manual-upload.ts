@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ALLOWED_DOCUMENT_EXTENSIONS,
   DOCUMENT_TYPE_LABEL,
-  PARTNER_DOCUMENTS_BUCKET
 } from "@/lib/documents/constants";
 import {
   computeFileHash,
@@ -17,6 +16,7 @@ import {
   resolveCanonicalUploadStoragePath,
   resolveUploadStoragePath
 } from "@/lib/documents/storage-path";
+import { uploadPartnerDocument } from "@/lib/storage/partner-documents-storage";
 
 export const MANUAL_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -144,16 +144,10 @@ export async function uploadPartnerDocumentManual(
   const previousPath =
     input.mode === "replace" && existing ? pickDocumentStoragePath(existing) : null;
 
-  const { error: uploadError } = await supabase.storage
-    .from(PARTNER_DOCUMENTS_BUCKET)
-    .upload(storagePath, input.fileBuffer, {
-      upsert: true,
-      contentType: input.contentType || "application/octet-stream"
-    });
-
-  if (uploadError) {
-    return { ok: false, message: uploadError.message };
-  }
+  const { error: uploadError } = await uploadPartnerDocument(
+    supabase, storagePath, input.fileBuffer,
+    input.contentType || "application/octet-stream", { upsert: true });
+  if (uploadError) return { ok: false, message: uploadError };
 
   const now = new Date().toISOString();
   const basePayload = {

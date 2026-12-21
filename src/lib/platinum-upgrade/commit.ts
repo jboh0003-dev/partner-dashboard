@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
+import { removePartnerDocuments, uploadPartnerDocument } from "@/lib/storage/partner-documents-storage";
 import { computeFileHash } from "@/lib/documents/document-lifecycle";
 import { buildDocumentStoragePath } from "@/lib/documents/storage-path";
 import {
@@ -75,13 +75,8 @@ async function saveAgreementDocument(
     fileExt
   );
 
-  const { error: uploadError } = await supabase.storage
-    .from(PARTNER_DOCUMENTS_BUCKET)
-    .upload(storagePath, fileBuffer, {
-      upsert: false,
-      contentType
-    });
-  if (uploadError) throw new Error(uploadError.message);
+  const { error: uploadError } = await uploadPartnerDocument(supabase, storagePath, fileBuffer, contentType, { upsert: false });
+  if (uploadError) throw new Error(uploadError);
 
   const { data: inserted, error } = await supabase
     .from("partner_documents")
@@ -106,7 +101,7 @@ async function saveAgreementDocument(
     .single();
 
   if (error || !inserted) {
-    await supabase.storage.from(PARTNER_DOCUMENTS_BUCKET).remove([storagePath]);
+    await removePartnerDocuments(supabase, [storagePath]);
     throw new Error(error?.message ?? "플래티넘 부속합의서 문서 저장 실패");
   }
 

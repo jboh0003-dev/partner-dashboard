@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
+import { isR2Configured, uploadPartnerDocument } from "@/lib/storage/partner-documents-storage";
 import {
   computeFileHash,
   findCanonicalDocumentForType,
@@ -426,6 +427,7 @@ export async function POST(request: Request) {
 }
 
 async function ensurePartnerDocumentsBucket(supabase: ReturnType<typeof createAdminClient>) {
+  if (isR2Configured()) return;
   const { data: buckets, error: listError } = await supabase.storage.listBuckets();
   if (listError) {
     throw new Error(
@@ -511,12 +513,9 @@ async function uploadDocumentFile(
     return "Storage 경로에 허용되지 않는 문자가 포함되어 있습니다.";
   }
 
-  const { error } = await supabase.storage.from(PARTNER_DOCUMENTS_BUCKET).upload(storagePath, buffer, {
-    upsert: true,
-    contentType: contentType || "application/octet-stream"
-  });
-
-  return error?.message ?? null;
+  const { error } = await uploadPartnerDocument(supabase, storagePath, buffer,
+    contentType || "application/octet-stream", { upsert: true });
+  return error;
 }
 
 function buildDocumentPayload(

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { PARTNER_DOCUMENTS_BUCKET } from "@/lib/documents/constants";
+import { downloadPartnerDocument } from "@/lib/storage/partner-documents-storage";
 import { pickDocumentStoragePathForDelete } from "@/lib/documents/document-lifecycle";
 import { normalizeContractCompanyName } from "@/lib/partner-application/contract-dates";
 import { parsePartnerApplicationBuffer } from "@/lib/partner-application/parse-application";
@@ -286,9 +286,7 @@ export async function loadApplicationContractCompanyName(
   const storagePath = pickDocumentStoragePathForDelete(doc);
   if (!storagePath) return null;
 
-  const { data: blob, error: downloadError } = await supabase.storage
-    .from(PARTNER_DOCUMENTS_BUCKET)
-    .download(storagePath);
+  const { data: blob, error: downloadError } = await downloadPartnerDocument(supabase, storagePath);
   if (downloadError || !blob) return null;
 
   const buffer = Buffer.from(await blob.arrayBuffer());
