@@ -1,3 +1,4 @@
+import {vrbIndex} from "@/lib/cxms/vrb-index";
 import {koreaDay} from "@/components/dashboard/revenue-series";
 import { redirect } from "next/navigation";
 import { getCachedViewerAuthContext } from "@/lib/auth/require-admin";
@@ -20,6 +21,10 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
     }
     // Reconciliation totals include business outside the partner list. Only admins need these.
     if(snapshot&&!auth.isAdmin)snapshot.report.checks=[];
+    if(snapshot&&auth.role==="admin"&&auth.user?.id){
+      const lookup=await vrbIndex(auth.user.id);
+      for(const r of [...snapshot.report.rows,...(snapshot.report.review??[])])r.vrb=lookup(r.code);
+    }
     const selected=directory.some(p=>p.id===params.partner)?params.partner!:"";
     const initialCategory=params.business==="solution"?"솔루션":params.business==="maintenance"?"유지보수":params.view==="projects"?"전체":"전체 매출";
     const requestedCutoff=typeof params.through==="string"&&/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(params.through)?params.through:"";

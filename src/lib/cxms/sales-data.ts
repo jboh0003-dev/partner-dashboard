@@ -14,11 +14,10 @@ export function salesRef(s:Item){
 }
 export function missing(p:Project,s:Item){
  const order=!!s.order&&p.orders.some(o=>o.order===s.order);
- return p.inventory?(order?"":"수주 미연결"):(order?"인벤토리 미연결":"모두 미연결");
+ return [p.vrb===""?"VRB 미연결":"",order?"":"수주 미연결"].filter(Boolean).join(" · ");
 }
 export function matches(scope:string,reason:string){
- return scope==="미연결"?!!reason:scope==="연결 완료"?!reason:
-  scope==="수주 미연결"||scope==="인벤토리 미연결"?reason===scope||reason==="모두 미연결":true;
+ return scope==="전체"||reason.includes(scope);
 }
 export type Line={item:Item;value:number|null};
 export type SaleGroup={p:Project;lines:Line[];value:number|null;label:string;latest:string};
@@ -59,3 +58,4 @@ export function aggregate(groups:SaleGroup[],key:(g:SaleGroup)=>string){
  }
  return [...grouped].map(([id,lines])=>({id,count:lines.length,value:sumNullable(lines.map(x=>x.value))})).sort((a,b)=>(b.value??-Infinity)-(a.value??-Infinity));
 }
+

@@ -15,7 +15,7 @@ export function Raw({data}:{data:Data}){
  const router=useRouter();
  const names=new Map(data.partners.map(p=>[p.id,p.name]));
  const name=(id:string)=>id?names.get(id)||"기존 파트너":"미지정";
- const tests:Record<string,(e:Entry)=>boolean>={"전체":()=>true,"파트너 미지정":e=>!e.partner,"수주·인벤토리 미연결":e=>!!e.partner&&!!e.reason,"미검토":e=>!e.changed,"확인 완료":e=>e.changed,"재확인":e=>e.stale||e.locked};
+ const tests:Record<string,(e:Entry)=>boolean>={"전체":()=>true,"파트너 미지정":e=>!e.partner,"VRB 미연결":e=>e.vrb==="","수주 미연결":e=>!!e.partner&&!!e.reason,"미검토":e=>!e.changed,"확인 완료":e=>e.changed,"재확인":e=>e.stale||e.locked};
  const base=data.entries.filter(e=>(category==="전체 분류"||e.kind===category)&&(year==="전체"||e.date.startsWith(year))&&(!q||[e.name,e.ref,e.order,e.code,e.buyer,name(e.original),name(e.partner),e.note,e.kind].some(v=>norm(v).includes(norm(q)))));
  const rows=base.filter(tests[scope]).sort((a,b)=>b.date.localeCompare(a.date));
  const current=data.entries.find(e=>e.key===selected);
@@ -44,7 +44,7 @@ export function Raw({data}:{data:Data}){
      <td className="whitespace-nowrap p-3">{e.date}<small className="block text-slate-500">{e.ref}</small></td>
      <td className="max-w-xs p-3 font-semibold">{e.name||"사업명 미입력"}<small className="block text-slate-500">{e.code} {e.order}</small>{e.link&&<small className="block text-blue-700">→ {data.targets.find(t=>t.key===e.link)?.label}</small>}</td>
      <td className="max-w-40 p-3">{e.buyer||"—"}</td>
-     <td className="p-3">{e.original!==e.partner&&<small className="block text-slate-500">{name(e.original)} →</small>}<b>{name(e.partner)}</b>{e.reason&&<small className="block text-amber-800">{e.reason}{e.partner?" 미연결":""}</small>}</td>
+     <td className="p-3">{e.original!==e.partner&&<small className="block text-slate-500">{name(e.original)} →</small>}<b>{name(e.partner)}</b>{e.vrb===""&&<small className="block text-amber-800">VRB 미연결</small>}{e.reason&&<small className="block text-amber-800">{e.reason}{e.partner?" 미연결":""}</small>}</td>
      <td className="p-3">{e.kind===kinds[0]?[e.product?"제품":"",e.goods?"상품":"",e.service?"용역":"",e.maintenance?"유지보수":""].filter(Boolean).join(" · ")||"미분류":e.kind}</td>
      <td className="p-3 text-right font-bold tabular-nums">{format(e.amount)}</td>
      <td className="p-3"><button className="whitespace-nowrap rounded-lg bg-blue-50 px-3 py-2 font-semibold text-blue-800 disabled:text-slate-500" disabled={!data.owner||e.locked} onClick={()=>{notify("");select(e.key)}}>{e.locked?"코드 확인":e.stale?"재확인":e.changed?"완료 · 수정":"검토하기"}</button></td>

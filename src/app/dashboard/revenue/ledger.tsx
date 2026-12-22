@@ -24,7 +24,7 @@ export function Ledger({snapshot,projects,names,period,reviewOnly=false,close}:{
  const entries:Entry[]=projects.flatMap(p=>p.sales.map(s=>({
     href:"/dashboard/revenue?"+new URLSearchParams({business:"all",partner:p.id,project:p.code,month:s.date.slice(0,7),sale:s.ref}),
     date:s.date,year:s.year,code:p.code,name:p.name,buyer:s.buyer||"",ref:salesRef(s),
-    reason:"",amount:s.amount,product:s.product??null,maintenance:s.maintenance??null,hasInventory:!!p.inventory,
+    vrb:p.vrb,reason:"",amount:s.amount,product:s.product??null,maintenance:s.maintenance??null,hasInventory:!!p.inventory,
     hasOrder:!!s.order&&p.orders.some(o=>o.order===s.order),partner:names.get(p.id)||"기존 파트너"
  })));
  for(const r of review??[])entries.push({...r,partner:""});
@@ -32,11 +32,11 @@ export function Ledger({snapshot,projects,names,period,reviewOnly=false,close}:{
  const q=norm(search);
  const base=entries.filter(e=>(year==="전체"||year===e.year)&&(!q||[e.code,e.name,e.buyer,e.ref,e.partner,e.reason].some(x=>norm(x).includes(q))));
  const filters:Record<string,(e:Entry)=>boolean>={
-   "전체":()=>true,"미연결":e=>!e.hasInventory||!e.hasOrder,"수주 미연결":e=>!e.hasOrder,"인벤토리 미연결":e=>!e.hasInventory,
+   "전체":()=>true,"VRB 미연결":e=>e.vrb==="","수주 미연결":e=>!e.hasOrder,
    "파트너 집계 외":e=>!!e.reason
  };
  const shown=base.filter(filters[scope]).sort((a,b)=>b.date.localeCompare(a.date));
- const status=(e:Entry)=>[e.hasOrder?"":"수주",e.hasInventory?"":"인벤토리"].filter(Boolean).join("·");
+ const status=(e:Entry)=>[e.hasOrder?"":"수주",e.vrb===""?"VRB":""].filter(Boolean).join("·");
  function download(){
   csv([["매출일","매출코드 / 회차","사업명","코드","매출처","파트너","미연결 항목","집계 구분","매출액(원)","제품(원)","유지보수(원)"],
    ...shown.map(e=>[e.date,e.ref,e.name,e.code,e.buyer,e.partner,status(e),e.reason||"파트너 집계",e.amount,e.product,e.maintenance])],"CXMS_결재완료_원장_"+year);

@@ -81,8 +81,8 @@ export function Comparison({admin,version,projects,names,select,partner}:{admin:
  }
  const summary=[...groups].map(([id,a])=>({id,...summarize(a)}))
    .sort((a,b)=>(b.realized??-Infinity)-(a.realized??-Infinity)||b.linked-a.linked);
- const filters=["전체","수주 연결","수주 미연결","수주액 미입력","매출 발생"];
- const list=projects.filter(p=>filter==="수주 연결"?p.orders.length>0:filter==="수주 미연결"?!p.orders.length:
+ const filters=["전체",...(admin?["VRB 미연결"]:[]),"인벤토리 등록 · 수주 없음","수주 연결","수주 미연결","수주액 미입력","매출 발생"];
+ const list=projects.filter(p=>filter==="VRB 미연결"?p.vrb==="":filter==="인벤토리 등록 · 수주 없음"?p.noOrder:filter==="수주 연결"?p.orders.length>0:filter==="수주 미연결"?!p.orders.length:
    filter==="수주액 미입력"?p.orders.some(o=>o.amount==null):filter==="매출 발생"?p.sales.length>0:true)
    .sort((a,b)=>(sumAmounts(b.sales)??-Infinity)-(sumAmounts(a.sales)??-Infinity)||b.orders.length-a.orders.length||
      (b.inventory?.amount??0)-(a.inventory?.amount??0));
@@ -103,7 +103,7 @@ export function Comparison({admin,version,projects,names,select,partner}:{admin:
    <div className={line}>
     <h2 className="text-lg font-bold">사업별 이력 · {list.length}건</h2>
     <div className="flex flex-wrap gap-1">{filters.map(f=><button key={f} aria-pressed={filter===f} onClick={()=>{setFilter(f);toggle("")}}
-      className={"rounded-lg px-3 py-2 text-xs font-semibold "+(filter===f?"bg-black text-white":"bg-slate-100 text-slate-600")}>{f}</button>)}</div>
+      className={"rounded-lg px-3 py-2 text-xs font-semibold "+(filter===f?"bg-black text-white":"bg-slate-100 text-slate-600")}>{f}{f==="인벤토리 등록 · 수주 없음"?" "+projects.filter(p=>p.noOrder).length+"건":""}</button>)}</div>
    </div>
    <p className={"mt-2 "+hint}>사업명을 누르면 연결된 수주와 회차별 매출이 펼쳐집니다. 이 표의 상태 필터는 상단 합계에 영향을 주지 않습니다.</p>
    {!list.length?<p className="py-6 text-center">해당 사업이 없습니다.</p>:<div className="mt-3 max-h-[32rem] overflow-auto rounded-xl border text-sm tabular-nums">
@@ -117,9 +117,9 @@ export function Comparison({admin,version,projects,names,select,partner}:{admin:
         <button aria-expanded={selected} onClick={()=>toggle(selected?"":p.key)} className="grid w-full grid-cols-[2.6fr_.7fr_1.1fr_.7fr_1.15fr_1.15fr] items-center p-3 text-right hover:bg-slate-50">
          <span className="flex items-center gap-2 text-left font-semibold">
           {selected?<ChevronDown className="shrink-0" size={16}/>:<ChevronRight className="shrink-0" size={16}/>}
-          <span className="break-words">{p.name||p.code}<small className={small}>{p.category} · {names.get(p.id)} · {p.code}</small></span>
+          <span className="break-words">{p.name||p.code}{p.noOrder&&<small className="ml-2 text-amber-800">수주 없음</small>}{p.vrb===""&&<small className="ml-2 text-amber-800">VRB 미연결</small>}<small className={small}>{p.category} · {names.get(p.id)} · {p.code}</small></span>
          </span>
-         <span>{accuracy(p)}</span><span>{fmt(p.inventory?.amount)}</span><span>{p.orders.length||"미연결"}</span>
+         <span>{accuracy(p)}</span><span>{fmt(p.inventory?.amount)}</span><span>{p.orders.length||"0"}</span>
          <span>{moneyCell(p.orders)}</span><b>{moneyCell(p.sales)}</b>
         </button>
         {selected&&<Detail project={p} admin={admin} version={version}/>}

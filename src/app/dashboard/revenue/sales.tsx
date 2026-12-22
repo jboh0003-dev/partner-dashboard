@@ -34,7 +34,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
  const totals=modes.map(m=>{
    const data=get(m,"전체");
    const lines=data.result.flatMap(g=>g.lines);
-   return {m,data,lines,value:sumNullable(lines.map(x=>x.value)),unlinked:data.result.reduce((n,g)=>n+g.lines.filter(l=>missing(g.p,l.item)).length,0)};
+   return {m,data,lines,value:sumNullable(lines.map(x=>x.value)),unlinked:data.result.reduce((n,g)=>n+g.lines.filter(()=>g.p.vrb==="").length,0)};
  });
  const base=totals.find(t=>t.m===mode)!;
  const {result,candidates,unknown}=scope==="전체"?base.data:get(mode,scope);
@@ -70,7 +70,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
    :[];
  function download(){
    csv([["파트너","사업명","프로젝트 코드","사업 고객사","매출처","매출일","매출 코드 / 회차","등록 제품 (참고)","연결 상태",heading+" (원)"],
-    ...shown.flatMap(g=>g.lines.map(({item:s,value})=>[title(g.p.id),g.p.name,g.p.code,g.p.client,s.buyer,s.date,salesRef(s),mode==="솔루션"?g.label:"",missing(g.p,s)||"연결 완료",value]))],
+    ...shown.flatMap(g=>g.lines.map(({item:s,value})=>[title(g.p.id),g.p.name,g.p.code,g.p.client,s.buyer,s.date,salesRef(s),mode==="솔루션"?g.label:"",[g.p.vrb,missing(g.p,s)].filter(Boolean).join(" · ")||"수주 연결",value]))],
     "Partner_Connect_"+heading+"_"+(month||year));
  }
  if(admin&&ledger)return <Ledger snapshot={snapshot} projects={allProjects} names={names} period={ledger==="review"?"전체":year} reviewOnly={ledger==="review"} close={()=>showLedger("")}/>;
@@ -112,17 +112,16 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
       return <button key={m} aria-pressed={active} onClick={()=>selectMode(m)} className={"rounded-2xl border px-5 py-4 text-left shadow-sm transition "+(active?"border-slate-950 bg-[#131925] text-white":"border-slate-200 bg-white hover:border-blue-400")}>
        <span className="flex items-center justify-between gap-2 text-sm font-semibold">{labels[m]}{active?<CheckCircle2 size={18} className="text-blue-300"/>:<ChevronRight size={17} className="text-slate-400"/>}</span>
        <strong className={"my-1 block break-words text-2xl tracking-tight tabular-nums xl:text-[27px] "+(empty?"!text-xl":"")}>{empty?"금액 미수집":value==null?"내역 없음":fmt(value)+"원"}</strong>
-       <span className={"block text-sm "+(active?"text-slate-300":"text-slate-600")}>{empty?"후보 사업 "+data.candidates.length+"개 보기":fmt(all.length)+"건 · "+data.result.length+"개 사업"+(unlinked?" · 미연결 "+unlinked+"건 포함":"")}</span>
+       <span className={"block text-sm "+(active?"text-slate-300":"text-slate-600")}>{empty?"후보 사업 "+data.candidates.length+"개 보기":fmt(all.length)+"건 · "+data.result.length+"개 사업"+(unlinked?" · VRB 미연결 "+unlinked+"건 포함":"")}</span>
       </button>;
     })}
   </div>
   <div className="flex flex-wrap items-center justify-between gap-2">
    <div className="flex flex-wrap gap-1">
-    {["전체","미연결","연결 완료"].map((v,i)=><button key={v} onClick={()=>{clear();setScope(v)}} aria-pressed={scope===v}
-      className={"rounded-lg px-3 py-2 text-sm font-bold "+(scope===v?"bg-blue-100 text-blue-800":"text-slate-600 hover:bg-slate-100")}>{i===0?"전체":v} {base.data.unknown&&!base.lines.length?"":[base.lines.length,base.unlinked,base.lines.length-base.unlinked][i]+"건"}</button>)}
-    <select aria-label="미연결 세부 조건" className={field} value={scope.endsWith(" 미연결")?scope:""} onChange={e=>{setScope(e.target.value||"미연결");clear()}}>
-      <option value="">미연결 유형</option><option>수주 미연결</option><option>인벤토리 미연결</option>
-    </select>
+    {["전체",...(admin&&projects.some(p=>p.vrb!==undefined)?["VRB 미연결"]:[]),"수주 미연결"].map(v=><button key={v} onClick={()=>{clear();setScope(v)}} aria-pressed={scope===v}
+      className={"rounded-lg px-3 py-2 text-sm font-bold "+(scope===v?"bg-blue-100 text-blue-800":"text-slate-600 hover:bg-slate-100")}>{v} {v==="전체"?base.lines.length:base.data.result.reduce((n,g)=>n+g.lines.filter(l=>matches(v,missing(g.p,l.item))).length,0)}건</button>)}
+    {admin&&!projects.some(p=>p.vrb!==undefined)&&<span className={muted}>VRB 대조 자료 없음</span>}
+
    </div>
    {admin&&!!snapshot.report.checks[1]?.excluded&&<button className="text-sm font-medium text-slate-600 underline underline-offset-4" onClick={()=>showLedger("review")}>파트너 집계 외 {fmt(snapshot.report.checks[1].excluded)}건 · 전체 기간{!snapshot.report.review?" (합계만)":""} 보기</button>}
   </div>
@@ -154,7 +153,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
      {shown.map(({p,label,latest,value,lines:parts},index)=>{
        const active=focus===p.key;
        const targetHere=target?.key===p.key&&parts.some(l=>l.item.ref===target.ref);
-       const unlinked=parts.filter(l=>missing(p,l.item)).length;
+       const unlinked=parts.filter(l=>missing(p,l.item).includes("수주 미연결")).length;
        return <article key={p.key} className="border-b border-slate-100 last:border-0">
          <button className={"grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-4 text-left md:grid-cols-[minmax(0,1fr)_21%_24%] md:px-5 "+(active?"bg-blue-50":"hover:bg-slate-50")} aria-expanded={active} onClick={()=>open(active?"":p.key)}>
            <span className="flex min-w-0 items-start gap-2">
@@ -164,7 +163,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
               <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                <span>{latest||"날짜 미확인"}</span>
                {mode==="솔루션"&&<span className="rounded bg-blue-50 px-1.5 py-0.5 font-bold text-blue-800">{label}</span>}
-               {!!unlinked&&<span className="rounded bg-amber-50 px-1.5 py-0.5 font-bold text-amber-800">미연결 {unlinked}건</span>}
+               {p.vrb===""&&<span className="rounded bg-amber-50 px-1.5 py-0.5 font-bold text-amber-800">VRB 미연결</span>}{!!unlinked&&<span className="rounded bg-amber-50 px-1.5 py-0.5 font-bold text-amber-800">수주 미연결 {unlinked}건</span>}
               </span>
             </span>
            </span>

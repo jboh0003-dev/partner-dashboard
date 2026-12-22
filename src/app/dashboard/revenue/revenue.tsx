@@ -72,7 +72,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
  const primary=scope==="인벤토리 기준";
  const scoped=all.filter(p=>byId.has(p.id)&&(!partner||partner===p.id)&&projectSearch(p,byId.get(p.id)||"",term));
  const separate=scoped.filter(p=>!p.inventory);
- const selectedProjects=scoped.filter(p=>primary?!!p.inventory:scope==="인벤토리 미연결"?!p.inventory:true);
+ const selectedProjects=scoped.filter(p=>primary?!!p.inventory:scope==="수주·매출 기준"?!p.inventory:true);
  const years=Array.from(new Set(all.flatMap(p=>primary?(p.inventory?[p.inventory.year]:[]):[p.inventory?.year,...p.orders.map(o=>o.year),...p.sales.map(r=>r.year)].filter((y):y is string=>!!y)))).sort((a,b)=>b.localeCompare(a,"en",{numeric:true}));
  const period=fy==="전체"?selectedProjects:primary?selectedProjects.filter(p=>p.inventory?.year===fy):
     selectedProjects.map(p=>({...p,inventory:p.inventory?.year===fy?p.inventory:undefined,
@@ -140,7 +140,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
  </section>
  <section className={box+" space-y-3"}>
    <div className="flex flex-wrap items-center justify-between gap-3">
-    {tabs(["인벤토리 기준","인벤토리 미연결","전체 실적"],scope,v=>{setScope(v);setFocus("");more(false);applyCategory("전체")})}
+    {tabs(["인벤토리 기준","수주·매출 기준","전체 실적"],scope,v=>{setScope(v);setFocus("");more(false);applyCategory("전체")})}
     <button className="flex items-center gap-1.5 rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700" title="기간·파트너·검색·구분을 모두 초기화" onClick={()=>{reset();select("")}}><RotateCcw size={15}/>필터 초기화</button>
    </div>
    <div className="flex flex-wrap items-center gap-3">
@@ -157,11 +157,11 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
    </div>
    <details className="space-y-1 text-xs leading-5 text-slate-600"><summary className="cursor-pointer font-semibold">사업 분류 및 집계 기준</summary>
     {primary?<p>인벤토리 계약업체와 프로젝트 코드를 기준으로 이후 수주·매출을 전 기간 연결합니다. 확도 100%만으로 수주 처리하지 않습니다.</p>:
-     <p>미연결은 인벤토리에서 파트너를 특정하지 못한 사업입니다. 연도 선택 시 인벤토리 예상 수주연도, 수주일, 매출일을 각각 적용합니다.</p>}
+     <p>수주·매출 기준에서는 수주 또는 매출로 파트너를 식별한 사업을 확인할 수 있습니다. 연도 선택 시 인벤토리 예상 수주연도, 수주일, 매출일을 각각 적용합니다.</p>}
     <p>{isLegacy?"현재는 사업명과 제품금액으로 추정합니다. 유지보수·유지관리·MA 표기와 제품 근거가 모두 있으면 혼합으로 표시합니다.":"유지보수·제품 금액과 계약 유형을 우선 적용합니다. 두 분야가 모두 확인되면 혼합입니다."} 사업별 총액을 한 분야에만 집계합니다.</p>
     {isLegacy&&admin&&<p className="text-amber-800">유지보수 전용 금액은 이번 수집본에 없습니다. 다음 갱신부터 하단의 v3 프로그램을 사용하세요.</p>}
-    {primary&&separate.length>0&&<button className="font-semibold underline underline-offset-4" onClick={()=>{setScope("인벤토리 미연결");year("전체");applyCategory("전체");setFocus("");more(false)}}>
-      별도 실적 보기 · 인벤토리 미연결 {separate.length}개 사업 · 매출 {money(other.realized)}원 (전체 연도·분야)
+    {primary&&separate.length>0&&<button className="font-semibold underline underline-offset-4" onClick={()=>{setScope("수주·매출 기준");year("전체");applyCategory("전체");setFocus("");more(false)}}>
+      별도 실적 보기 · 수주·매출 기준 {separate.length}개 사업 · 매출 {money(other.realized)}원 (전체 연도·분야)
     </button>}
    </details>
  </section>
@@ -190,7 +190,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
  <p>제품 필터는 하단 영업기회 분석에만 적용됩니다. 금액이 없는 건은 미입력으로 표시하며 매출액이나 예상액으로 대체하지 않습니다.</p></div> {admin&&<Setup version={snapshot.version}/>}
  {admin&&<details className="rounded-xl border bg-white px-4 py-3 text-sm">
  <summary className="cursor-pointer font-semibold">전체 실적 검증 · {report.checks.some(c=>c.missing)?"금액 누락 확인 필요":"집계액과 제외액의 합이 원본과 일치"} · 수주 {report.checks[0].excluded}건 / 결재완료 매출 {report.checks[1].excluded}건 제외</summary>
- <p className="my-3 text-xs text-slate-600">인벤토리 미연결 사업을 포함한 필터 적용 전 기준입니다. 미입력 건은 집계 금액에서 제외합니다. 매출 {report.sales}건 중 결재 전 {report.sales-report.checks[1].count}건은 대조 대상에서 뺐습니다. 업체 미일치, 중복, 연결 불가 등으로 제외한 내역은 별도 표시합니다.</p>
+ <p className="my-3 text-xs text-slate-600">수주·매출 기준 사업을 포함한 필터 적용 전 기준입니다. 미입력 건은 집계 금액에서 제외합니다. 매출 {report.sales}건 중 결재 전 {report.sales-report.checks[1].count}건은 대조 대상에서 뺐습니다. 업체 미일치, 중복, 연결 불가 등으로 제외한 내역은 별도 표시합니다.</p>
  <div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-right tabular-nums"><thead className="bg-slate-50"><tr>{["구분","원본 건수","원본 금액","집계 건수","집계 금액","제외 건수","제외 금액","금액 누락"].map(h=><th key={h} className="p-2 first:text-left">{h}</th>)}</tr></thead>
  <tbody>{report.checks.map((c,k)=><tr key={c.type}><td className="p-2 text-left">{c.type}</td>{[c.count,c.original,c.included,total(report.rows.filter(r=>r.type===(k?"매출":"수주"))),c.excluded,c.outside,c.missing].map((x,i)=><td className="p-2" key={i}>{money(x)}</td>)}</tr>)}</tbody></table></div>
  </details>}

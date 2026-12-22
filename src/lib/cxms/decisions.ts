@@ -3,7 +3,7 @@ import {salesRef} from "./sales-data";
 export const kinds=["원본 유지","솔루션","하드웨어","유지보수","용역","기타"] as const;
 export type Decision={link?:string;partner:string;kind:string;note:string;amount:number|null;reset:boolean};
 export type Saved={sale_key:string;revision:number;decision:Decision;edited_at:string};
-export type Entry={link:string;order:string;key:string;ref:string;date:string;name:string;code:string;buyer:string;original:string;partner:string;kind:string;note:string;reason:string;amount:number|null;product:number|null;service?:number|null;goods?:number|null;maintenance?:number|null;revision:number;changed:boolean;locked:boolean;stale:boolean;updated:string};
+export type Entry={vrb?:string;link:string;order:string;key:string;ref:string;date:string;name:string;code:string;buyer:string;original:string;partner:string;kind:string;note:string;reason:string;amount:number|null;product:number|null;service?:number|null;goods?:number|null;maintenance?:number|null;revision:number;changed:boolean;locked:boolean;stale:boolean;updated:string};
 export function reconcile(report:Snapshot["report"],saved:Saved[],active?:Set<string>){
  const latest=new Map<string,Saved>();
  for(const d of saved)if((latest.get(d.sale_key)?.revision||0)<d.revision)latest.set(d.sale_key,d);
@@ -34,7 +34,7 @@ export function reconcile(report:Snapshot["report"],saved:Saved[],active?:Set<st
    const hasOrder=!!order&&orders.has(JSON.stringify([partner,code,order]));
    const hasInventory=inv.has(JSON.stringify([partner,code]));
    entries.push({link:use?d.link||"":"",order:r.order||"",key,ref,date:r.date,name:r.name,code:r.code,buyer:r.buyer||"",original,partner,kind,note:d?.note||"",
-    reason:partner?[!hasOrder?"수주":"",!hasInventory?"인벤토리":""].filter(Boolean).join("·"):("reason" in r?r.reason:"직접 해제"),
+    reason:partner?(hasOrder?"":"수주"):("reason" in r?r.reason:"직접 해제"),
     amount:r.amount,product:r.product??null,service:r.service,goods:r.goods,maintenance:r.maintenance,revision:savedRow?.revision||0,changed:use,locked,stale,updated:savedRow?.edited_at||""});
    if(!use){if("id" in r)rows.push(r);else review.push(r);continue}
    modified=true;

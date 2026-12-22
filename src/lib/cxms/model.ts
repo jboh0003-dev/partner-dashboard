@@ -14,12 +14,12 @@ export type RecordDetail={
   salesperson?:string;organization?:string;entity?:string;orderClient?:string;
   memberId?:string;billingMonth?:string;invoiceType?:string;claimType?:string;
   owner?:string;team?:string;contract?:string;signed?:string;start?:string;end?:string;title?:string;body?:string;state?:string};
-export type ReviewSale={order?:string;goods?:number|null;service?:number|null;
+export type ReviewSale={vrb?:string;order?:string;goods?:number|null;service?:number|null;
   date:string;year:string;code:string;name:string;buyer:string;ref:string;
   reason:string;amount:number|null;product:number|null;maintenance:number|null;
   hasInventory:boolean;hasOrder:boolean;
 };
-export type Item={basis?:string;hasRecord?:boolean;saleRef?:string;detail?:RecordDetail;products?:string[];buyer?:string;maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
+export type Item={vrb?:string;basis?:string;hasRecord?:boolean;saleRef?:string;detail?:RecordDetail;products?:string[];buyer?:string;maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
 export const norm=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/\s/g,"").replace(/^(주식회사|\(주\))|(?:주식회사|\(주\))$/g,"");
 export function yearOf(v:unknown){
  const y=String(v??"").match(/^(?:FY)?(20\d\d|\d\d)(?:\D|$)/i)?.[1];

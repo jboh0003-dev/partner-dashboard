@@ -27,7 +27,7 @@ export function SaleDetail({project:p,sale:s,value,mode,partner,version,admin,pa
      <b>{s.date||"일자 미확인"}</b>
      <span className="break-all text-slate-700">{salesRef(s)}</span>
      <span className="rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800">{s.stage}</span>
-     {reason&&<span className="text-xs font-semibold text-amber-800">{reason==="모두 미연결"?"수주·인벤토리 미연결":reason}</span>}
+     {p.vrb&&<span className="text-xs font-semibold text-blue-800">{p.vrb}</span>}{reason&&<span className="text-xs font-semibold text-amber-800">{reason}</span>}
      <span className="ml-auto text-slate-600">{mode} <b className="ml-2 text-base tabular-nums text-slate-950">{money(value)}</b></span>
    </button>
    {visible&&<div className="space-y-3 border-t px-4 py-3">
