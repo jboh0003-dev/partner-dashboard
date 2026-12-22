@@ -4,6 +4,9 @@ import {requireAdmin} from "@/lib/auth/require-admin";
 import {createAdminClient} from "@/lib/supabase/admin";
 import {revalidatePath} from "next/cache";
 import {collect,detail,encrypt,decrypt,valid,Issue,type Config} from "./gateway";
+import {candidateKey,readLinks,vrbCandidates,type CxmsGroup} from "./candidates";
+import {currentReport,partnerDirectory} from "@/lib/cxms/storage";
+import {koreaDay} from "@/components/dashboard/revenue-series";
 
 export async function sync(input?:Config|"clear"){
  const auth=await requireAdmin();
@@ -24,7 +27,7 @@ export async function sync(input?:Config|"clear"){
  if(error)throw error;
  revalidatePath("/dashboard/revenue/vrb");return "연결과 저장 목록을 삭제했습니다.";
  }
- const {data:prior,error}=await table().select("sealed").eq("owner_id",id).maybeSingle();
+ const {data:prior,error}=await table().select("sealed,records").eq("owner_id",id).maybeSingle();
  if(error)throw error;
  let config:Config;
  if(input){
@@ -45,14 +48,14 @@ export async function sync(input?:Config|"clear"){
  const {rows,duplicates}=await collect(config,(page,n)=>update("목록 "+page+"쪽 조회 중 · "+n+"건 처리"));
  stage="목록 저장";
  const summary="목록 "+rows.length+"건 저장"+(duplicates?" · 중복 "+duplicates+"건 제외":"");
- await update(summary+" · 상세 확인 중",{records:{rows,fields:[]},synced_at:new Date().toISOString()});
+ await update(summary+" · 상세 확인 중",{records:{rows,fields:[],links:readLinks(prior?.records)},synced_at:new Date().toISOString()});
  stage="상세 확인";
  let fields:string[]=[],message=summary;
  try{
  fields=await detail(config,(rows.find(r=>r.code==="OP-26-0583")||rows[0]).no);
  message+=" · 상세 1건 응답 확인";
  }catch(e){message+=" · "+(e instanceof Issue?e.message:"상세 조회 실패")}
- await update(message,fields.length?{records:{rows,fields}}:{});
+ await update(message,fields.length?{records:{rows,fields,links:readLinks(prior?.records)}}:{});
  revalidatePath("/dashboard/revenue/vrb");
  return message;
  }catch(e){
@@ -61,4 +64,33 @@ export async function sync(input?:Config|"clear"){
  if(started)await update(reason).catch(()=>{});
  return (started?"인증키 저장 완료 · ":"")+reason;
  }
+}
+
+export async function decideVrb(vrbNo:string,cxmsCode:string,approve:boolean){
+ const auth=await requireAdmin();
+ if(!auth.ok||auth.role!=="admin"||!auth.userId)return "관리자 권한이 필요합니다.";
+ if(typeof vrbNo!=="string"||typeof cxmsCode!=="string"||typeof approve!=="boolean")return "요청을 확인하세요.";
+ const db=createAdminClient();
+ const {data,error}=await db.from("partner_vrb_sync").select("records").eq("owner_id",auth.userId).maybeSingle();
+ if(error||!data)return "VRB 저장소를 열 수 없습니다.";
+ const links=readLinks(data.records);
+ const [snapshot,directory]=await Promise.all([currentReport(auth.userId,true),partnerDirectory()]);
+ const names=new Map(directory.map(d=>[d.id,d.name])),today=koreaDay(new Date()),groups=new Map<string,CxmsGroup>();
+ for(const r of snapshot?.report.rows||[]){
+  if(!r.code||r.type==="수주"||r.type==="매출"&&(!r.date||r.date>today||r.stage!=="결재완료"))continue;
+  const g=groups.get(r.code)??{code:r.code,name:r.name,client:r.client,names:[],expected:null,sales:null};
+  if(!g.name)g.name=r.name;if(!g.client)g.client=r.client;
+  const n=names.get(r.id);if(n&&!g.names.includes(n))g.names.push(n);
+  groups.set(r.code,g);
+ }
+ const candidate=vrbCandidates(data.records.rows||[],[...groups.values()],links)
+   .find(c=>c.vrbNo===vrbNo&&c.cxmsCode===cxmsCode);
+ if(!candidate)return "후보 조건이 바뀌었습니다. 새로고침 후 다시 확인하세요.";
+ if(approve)links.approved[vrbNo]=cxmsCode;
+ else if(!links.rejected.includes(candidateKey(vrbNo,cxmsCode)))links.rejected.push(candidateKey(vrbNo,cxmsCode));
+ const {error:updateError}=await db.from("partner_vrb_sync")
+   .update({records:{...data.records,links}}).eq("owner_id",auth.userId);
+ if(updateError)return "저장하지 못했습니다.";
+ revalidatePath("/dashboard/revenue/vrb");
+ return approve?"연결을 승인했습니다.":"후보를 거절했습니다.";
 }

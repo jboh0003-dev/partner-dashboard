@@ -1,5 +1,5 @@
 import {useMemo,useState} from "react";
-import {ChevronDown,ChevronRight,Download,Search,RotateCcw,BookOpen,RefreshCw,CheckCircle2,X,ArrowUpRight} from "lucide-react";
+import {ChevronDown,ChevronRight,ChevronLeft,Download,Search,RotateCcw,BookOpen,RefreshCw,CheckCircle2,X,ArrowUpRight} from "lucide-react";
 import Link from "next/link";
 import type {Partner,Snapshot} from "@/lib/cxms/model";
 import {buildProjects} from "@/lib/cxms/projects";
@@ -64,7 +64,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
    url.searchParams.set("business",next==="유지보수"?"maintenance":next==="솔루션"?"solution":"all");
    window.history.replaceState(null,"",url.pathname+url.search);
  }
- function reset(){partner("");selectMode("전체 매출");setPeriod(thisYear());order("최근순")}
+ function reset(){partner("");selectMode("전체 매출");setPeriod(thisYear());order("최근순");query("");by("파트너");setScope("전체");choose("");open("")}
  const annual=selected&&year===today.slice(0,4)&&(month||mode!=="전체 매출"||through!==today||term||scope!=="전체")
    ?allProjects.filter(p=>p.id===selected).flatMap(p=>p.sales.filter(s=>s.year===year&&s.date.slice(0,10)<=today).map(item=>({item,value:item.amount})))
    :[];
@@ -92,7 +92,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
    </div>
   </header>
   {admin&&sync&&<div className="space-y-2"><Setup open/><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white">저장해 둔 CXMS 파일로 갱신<ImportButton snapshot={snapshot}/></div></div>}
-  <div className="flex flex-wrap items-center gap-2">
+  <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
     <Period years={years} value={year} change={v=>{setPeriod(v);clear()}}/>
     {month?<button className="flex items-center gap-2 rounded-lg bg-blue-100 px-3 py-2 text-sm font-bold text-blue-900" onClick={()=>{setPeriod(year);clear()}} aria-label="매출월 필터 해제">{month.slice(0,4)}년 {Number(month.slice(5))}월{through?.startsWith(month)?" "+Number(through.slice(8))+"일까지":""}<X size={15}/></button>:through&&<button className="flex items-center gap-2 rounded-lg bg-blue-100 px-3 py-2 text-sm font-bold text-blue-900" onClick={()=>{setPeriod(year,true);clear()}} aria-label="이후 매출일 포함">{through.replaceAll("-",".")}까지<X size={15}/></button>}
     {!through&&!month&&year===today.slice(0,4)&&<button className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800" onClick={()=>{setPeriod(year);clear()}}>오늘까지 보기</button>}
@@ -104,7 +104,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
     <label className="flex h-11 min-w-44 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-slate-500 focus-within:border-blue-500">
       <Search size={17}/><input type="search" aria-label="매출 검색" className="min-w-0 flex-1 bg-transparent text-sm text-slate-950 outline-none" placeholder="파트너 · 매출처 · 사업명 · 수주/매출 코드" value={term} onChange={e=>{query(e.target.value);clear()}}/>
     </label>
-    <button title="필터 초기화" aria-label="필터 초기화" className={field+" flex h-11 items-center gap-1"} onClick={reset}><RotateCcw size={15}/> 초기화</button>
+    <button title="기간·파트너·검색·구분을 모두 초기화" aria-label="필터 초기화" className="flex h-11 items-center gap-1.5 rounded-lg bg-slate-950 px-4 text-sm font-bold text-white hover:bg-blue-700" onClick={reset}><RotateCcw size={16}/> 필터 초기화</button>
   </div>
   <div className="grid gap-3 md:grid-cols-3">
     {totals.map(({m,data,lines:all,value,unlinked})=>{
@@ -151,7 +151,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
      <div className="sticky top-0 z-10 hidden grid-cols-[minmax(0,1fr)_21%_24%] gap-4 bg-slate-100 px-5 py-3 text-xs font-bold text-slate-600 md:grid">
        <span>사업명 / 최근 매출일</span><span>파트너 / 고객사</span><span className="text-right">{heading}액 (원)</span>
      </div>
-     {shown.map(({p,label,latest,value,lines:parts})=>{
+     {shown.map(({p,label,latest,value,lines:parts},index)=>{
        const active=focus===p.key;
        const targetHere=target?.key===p.key&&parts.some(l=>l.item.ref===target.ref);
        const unlinked=parts.filter(l=>missing(p,l.item)).length;
@@ -174,11 +174,20 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
            </span>
          </button>
          {active&&<div className="space-y-2 bg-slate-50 px-5 pb-4 pt-3 text-sm">
-           <div className="flex flex-wrap justify-between gap-2"><b>{p.code} · 결재완료</b><button className="font-semibold text-blue-700" onClick={()=>partner(p.id)}>{title(p.id)}만 보기</button></div>
+           <div className="flex flex-wrap items-center justify-between gap-2">
+             <b>{p.code} · 결재완료 <span className="ml-1 text-xs font-semibold text-slate-500">{index+1} / {shown.length}</span></b>
+             <div className="flex flex-wrap items-center gap-1.5">
+               <button disabled={index===0} className={field+" flex items-center gap-1 disabled:opacity-40"} onClick={()=>open(shown[index-1].p.key)}><ChevronLeft size={15}/>이전 사업</button>
+               <button disabled={index===shown.length-1} className={field+" flex items-center gap-1 disabled:opacity-40"} onClick={()=>open(shown[index+1].p.key)}>다음 사업<ChevronRight size={15}/></button>
+               <button className={field} onClick={()=>partner(p.id)}>{title(p.id)}만 보기</button>
+               <Link className={field+" inline-flex items-center gap-1 text-blue-700"} href={"/dashboard/partners/"+p.id}>파트너 상세<ArrowUpRight size={14}/></Link>
+               <button className={field} onClick={()=>open("")}>닫기</button>
+             </div>
+           </div>
            {parts.map(({item:s,value:v},k)=>{
              const selectedSale=!!targetHere&&target?.ref===s.ref;
              return <SaleDetail key={s.ref} project={p} sale={s} value={v} mode={mode} partner={title(p.id)}
-               version={snapshot.version} admin={admin} expanded={targetHere?selectedSale:k===0} targeted={selectedSale}/>;
+               version={snapshot.version} admin={admin} partnerId={p.id} expanded={targetHere?selectedSale:k===0} targeted={selectedSale}/>;
            })}
          </div>}
        </article>;
@@ -193,14 +202,14 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
     </div>}
    </section>
    {!!shown.length&&<aside className={box+" p-4"}>
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">{rankType}별 매출</h2>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">{rankType}별 매출</h2>{rankType==="파트너"&&<span className="text-xs text-slate-500">이름 클릭 = 필터 · ↗ = 상세</span>}
      {!selected&&mode==="솔루션"&&<div className="rounded-lg bg-slate-100 p-1">{["파트너","제품"].map(k=><button key={k} className={"rounded-md px-2 py-1 text-xs font-bold "+(rankType===k?"bg-white text-blue-800 shadow-sm":"text-slate-600")} aria-pressed={rankType===k} onClick={()=>{by(k);clear()}}>{k}</button>)}</div>}
      {selected&&<button className="text-xs font-semibold text-blue-700" onClick={()=>partner("")}>전체 파트너</button>}
     </div>
     <div className="max-h-[62vh] overflow-y-auto">
      {entries.map(({id,count,value},i)=>{
        const name=rankType==="파트너"?title(id):id;
-       return <button className="block w-full rounded-lg px-1.5 py-2.5 text-left hover:bg-slate-50" key={id}
+       return <div className="flex items-start gap-1" key={id}><button className="block min-w-0 flex-1 rounded-lg px-1.5 py-2.5 text-left hover:bg-slate-50" title={rankType==="파트너"?"클릭하면 이 파트너만 보기":""}
          onClick={()=>{if(rankType==="파트너")partner(id);else if(rankType==="제품"){choose(id===product?"":id);open("")}else {query(id==="미입력"?"":id);clear()}}}>
          <span className="flex items-start gap-2 text-sm"><span className="w-5 shrink-0 text-slate-400">{i+1}</span>
           <span className="min-w-0 flex-1"><b className="block break-words">{name}</b>
@@ -208,7 +217,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
             <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className={"block h-full rounded-full "+((value??0)<0?"bg-rose-500":i<3?"bg-blue-600":"bg-slate-400")} style={{width:Math.abs(value??0)/maximum*100+"%"}}/></span>
           </span>
          </span>
-       </button>;
+       </button>{rankType==="파트너"&&<Link aria-label={name+" 파트너 상세"} title="파트너 상세로 이동" className="mt-2 shrink-0 rounded-md p-1.5 text-blue-700 hover:bg-blue-50" href={"/dashboard/partners/"+id}><ArrowUpRight size={16}/></Link>}</div>;
      })}
     </div>
    </aside>}

@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
-import {ChevronDown,ChevronRight} from "lucide-react";
+import {ChevronDown,ChevronRight,ArrowUpRight} from "lucide-react";
+import Link from "next/link";
 import type {Item} from "@/lib/cxms/model";
 import {hasBreakdown,type Project} from "@/lib/cxms/projects";
 import {formatAmount as format} from "@/lib/cxms/amounts";
@@ -7,10 +8,10 @@ import {missing,salesRef,type Mode} from "@/lib/cxms/sales-data";
 import {ProjectRecord} from "./project-record";
 
 type Props={project:Project;sale:Item;value:number|null;mode:Mode;partner:string;
-  version:string;admin:boolean;expanded:boolean;targeted:boolean};
+  version:string;admin:boolean;partnerId:string;expanded:boolean;targeted:boolean};
 const money=(v?:number|null)=>v==null?"미입력":format(v)+"원";
 
-export function SaleDetail({project:p,sale:s,value,mode,partner,version,admin,expanded,targeted}:Props){
+export function SaleDetail({project:p,sale:s,value,mode,partner,version,admin,partnerId,expanded,targeted}:Props){
  const [visible,toggle]=useState(expanded);
  const node=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(targeted)node.current?.scrollIntoView({block:"center"})},[targeted]);
@@ -33,7 +34,7 @@ export function SaleDetail({project:p,sale:s,value,mode,partner,version,admin,ex
      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
        {[[basis?"파트너 · "+basis:"집계 파트너",partner],["매출처",s.buyer||"미확인"],["고객사",p.client||"미확인"],
          ["매출 전액",money(s.amount)]].map(([k,v])=><div key={k}><dt className="mb-1 text-xs text-slate-500">{k}</dt><dd className="break-words font-bold">{v}</dd></div>)}
-     </dl>
+     </dl><Link href={"/dashboard/partners/"+partnerId} className="inline-flex items-center gap-1 font-semibold text-blue-700">{partner} 파트너 상세로 이동<ArrowUpRight size={14}/></Link>
      <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 tabular-nums">
       {amounts.filter(([,v])=>v!=null).map(([k,v])=><span key={k} className="text-slate-600">{k} <b className="ml-1 text-slate-900">{money(v)}</b></span>)}
       {!hasBreakdown(s)&&<span className="text-xs leading-5 text-slate-500">상품·용역·유지보수 내역 미수집</span>}

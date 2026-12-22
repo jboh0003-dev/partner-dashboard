@@ -1,7 +1,7 @@
 "use client";
 import {useState,useMemo} from "react";
 import Link from "next/link";
-import {Search} from "lucide-react";
+import {Search,RotateCcw,ChevronLeft,ChevronRight,ArrowUpRight} from "lucide-react";
 import {type Item,type Partner,type Snapshot,isLegacyCxmsReport} from "@/lib/cxms/model";
 import {formatAmount,sumAmounts} from "@/lib/cxms/amounts";
 
@@ -141,7 +141,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
  <section className={box+" space-y-3"}>
    <div className="flex flex-wrap items-center justify-between gap-3">
     {tabs(["인벤토리 기준","인벤토리 미연결","전체 실적"],scope,v=>{setScope(v);setFocus("");more(false);applyCategory("전체")})}
-    <button className={btn} onClick={()=>{reset();select("")}}>필터 초기화</button>
+    <button className="flex items-center gap-1.5 rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700" title="기간·파트너·검색·구분을 모두 초기화" onClick={()=>{reset();select("")}}><RotateCcw size={15}/>필터 초기화</button>
    </div>
    <div className="flex flex-wrap items-center gap-3">
     <span className="text-sm font-semibold">사업 구분</span>
@@ -174,12 +174,16 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
  <section className={box}><h3 className="font-bold">{type==="영업기회"?"예상 수주 분기별 금액":"월별 "+type+"금액"}</h3>{bars(timeline,true)}</section></div>
  <section className={box}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">{product==="전체"?"":product+" "}{type} 이력 · {items.length}건</h3><button className={btn} disabled={!items.length} onClick={download}>CSV 저장</button></div>
  {focus&&<div className="mt-4 rounded-xl bg-slate-100 p-4 text-sm">
- <div className="flex items-center justify-between"><strong>사업 이력 · {focus}</strong><button className={btn} onClick={()=>setFocus("")}>닫기</button></div>
+ <div className="flex flex-wrap items-center justify-between gap-2"><strong>사업 이력 · {focus}</strong>
+ <div className="flex gap-1.5">{(()=>{const codes=[...new Set(items.map(x=>x.code))],i=codes.indexOf(focus);return <>
+ <button disabled={i<=0} className={btn+" flex items-center gap-1 disabled:opacity-40"} onClick={()=>setFocus(codes[i-1])}><ChevronLeft size={15}/>이전 사업</button>
+ <button disabled={i<0||i>=codes.length-1} className={btn+" flex items-center gap-1 disabled:opacity-40"} onClick={()=>setFocus(codes[i+1])}>다음 사업<ChevronRight size={15}/></button></>})()}
+ <button className={btn} onClick={()=>setFocus("")}>닫기</button></div></div>
  {admin&&shown.filter(p=>p.code===focus).map(p=><ProjectRecord key={p.key} project={p} version={snapshot.version}/>)}
  <p className="my-2 text-xs">선택한 사업의 연결 이력입니다.</p>
  {rows.filter(x=>x.code===focus&&(!partner||x.id===partner)).map((x,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-t border-slate-200 py-2"><b>{x.type} · {byId.get(x.id)}</b><span>{x.ref}</span><span>{x.date||x.year} · {x.stage}</span><strong>{money(x.amount)} {unit}</strong></div>)}</div>}
  <div className="mt-4 overflow-x-auto"><table className="w-full whitespace-nowrap text-left text-sm"><thead className="bg-slate-50 text-slate-600"><tr>{["파트너","사업명 / 코드","사업 구분","고객사","시기","확도·상태",type==="영업기회"?"제품금액":type+"액"].map(h=><th key={h} className="p-3 last:text-right">{h}</th>)}</tr></thead>
- <tbody>{items.slice(0,expand?undefined:15).map((r,i)=><tr className="border-b border-slate-100" key={i}><td className="p-3"><button className="font-semibold hover:underline" onClick={()=>select(r.id)}>{byId.get(r.id)}</button></td><td className="max-w-sm whitespace-normal p-3"><button className="text-left font-medium underline underline-offset-4" onClick={e=>{setFocus(r.code);e.currentTarget.closest("section")?.scrollIntoView({block:"start"})}}>{r.name||r.code}</button><div className="text-xs text-slate-500">{r.code} {r.ref!==r.code?r.ref:""}</div></td><td className="p-3">{categoryOf.get(JSON.stringify([r.id,r.code]))}</td><td className="p-3">{r.client}</td><td className="p-3">{r.type!=="영업기회"||r.date.includes("-")?r.date:r.year+" "+r.date}</td><td className="p-3">{r.stage}</td><td className="p-3 text-right font-semibold">{r.amount===null?"미입력":money(r.amount)}</td></tr>)}</tbody></table></div>
+ <tbody>{items.slice(0,expand?undefined:15).map((r,i)=><tr className="border-b border-slate-100" key={i}><td className="p-3"><span className="inline-flex items-center gap-1"><button className="font-semibold hover:underline" title="이 파트너만 보기" onClick={()=>select(r.id)}>{byId.get(r.id)}</button><Link aria-label={(byId.get(r.id)||"파트너")+" 상세"} title="파트너 상세로 이동" className="rounded p-1 text-blue-700 hover:bg-blue-50" href={"/dashboard/partners/"+r.id}><ArrowUpRight size={14}/></Link></span></td><td className="max-w-sm whitespace-normal p-3"><button className="text-left font-medium underline underline-offset-4" onClick={e=>{setFocus(r.code);e.currentTarget.closest("section")?.scrollIntoView({block:"start"})}}>{r.name||r.code}</button><div className="text-xs text-slate-500">{r.code} {r.ref!==r.code?r.ref:""}</div></td><td className="p-3">{categoryOf.get(JSON.stringify([r.id,r.code]))}</td><td className="p-3">{r.client}</td><td className="p-3">{r.type!=="영업기회"||r.date.includes("-")?r.date:r.year+" "+r.date}</td><td className="p-3">{r.stage}</td><td className="p-3 text-right font-semibold">{r.amount===null?"미입력":money(r.amount)}</td></tr>)}</tbody></table></div>
  {items.length>15&&<button className={btn+" mt-3"} onClick={()=>more(!expand)}>{expand?"접기":"전체 보기"}</button>}</section>
  <div className="space-y-1 text-sm leading-6 text-slate-600">
  <p>인벤토리의 계약업체를 우선 적용합니다. 파트너를 식별하지 못하면 수주 고객사와 단일 매출 파트너 순으로 대조합니다. 매출은 수주 코드 연결 여부와 관계없이 해당 사업의 결재완료 건을 합산합니다. 수주·매출은 총액 기준입니다. 효성으로 시작하는 명칭은 효성인포메이션시스템에 포함합니다.</p>{admin&&<p>전체 제외 행 · 연결 불가 {report.skipped.unmatched} · 파트너 상충 {report.skipped.conflict} · 식별코드 누락 또는 중복 {report.skipped.invalid} · 결재 전 {report.skipped.pending}</p>}
