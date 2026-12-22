@@ -1,5 +1,6 @@
 "use client";
 import { uploadToPreparedTarget } from "@/lib/documents/upload-to-prepared";
+import { contentTypeForFilename, sha256Hex } from "@/lib/documents/upload-helpers";
 
 import { UploadDropArea } from "@/components/upload/upload-drop-area";
 import { useMemo, useState } from "react";
@@ -41,24 +42,6 @@ const TYPE_LABEL: Record<string, string> = {
   credit_rating: "신용평가서"
 };
 
-function mimeFor(name: string) {
-  const ext = name.split(".").pop()?.toLowerCase();
-  if (ext === "pdf") return "application/pdf";
-  if (ext === "xlsx") return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-  if (ext === "xls") return "application/vnd.ms-excel";
-  if (ext === "pptx") return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-  if (ext === "ppt") return "application/vnd.ms-powerpoint";
-  if (ext === "png") return "image/png";
-  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
-  return "application/octet-stream";
-}
-
-async function sha256(buffer: ArrayBuffer) {
-  const digest = await crypto.subtle.digest("SHA-256", buffer);
-  return Array.from(new Uint8Array(digest))
-    .map((value) => value.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 async function markBatch(
   sha: string,
@@ -134,7 +117,7 @@ export function Verified2026DocumentUpload() {
 
       for (const zipEntry of files) {
         const buffer = await zipEntry.async("arraybuffer");
-        const hash = await sha256(buffer);
+        const hash = await sha256Hex(buffer);
         const expected = byHash.get(hash);
 
         if (!expected) {
@@ -159,7 +142,7 @@ export function Verified2026DocumentUpload() {
         if (expected.status === "completed") continue;
 
         try {
-          const contentType = mimeFor(expected.canonical_name);
+          const contentType = contentTypeForFilename(expected.canonical_name);
           const metadata = {
             document_type: expected.document_type,
             display_name: expected.canonical_name,

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileSpreadsheet, GraduationCap, Upload } from "lucide-react";
+import { Archive, BadgeCheck, FileSpreadsheet, GraduationCap, Upload } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 
 const uploadMenus = [
@@ -14,6 +14,18 @@ const uploadMenus = [
     title: "기술파트너 교육 업로드",
     description: "기술파트너 교육 데이터를 업로드하고 교육 현황에 반영합니다.",
     icon: GraduationCap
+  },
+  {
+    href: "/dashboard/upload/historical-documents",
+    title: "과거 파트너 문서 일괄 반영",
+    description: "연도·분기·월별 ZIP 자료를 한 번에 정리해 Partner Connect에 반영합니다.",
+    icon: Archive
+  },
+  {
+    href: "/dashboard/upload/verified-2026",
+    title: "2026 파트너 문서 반영",
+    description: "사전 검증된 2026년 제출자료를 Partner Connect에 일괄 반영합니다.",
+    icon: BadgeCheck
   }
 ] as const;
 

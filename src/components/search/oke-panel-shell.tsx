@@ -69,7 +69,7 @@ export function OkePanelShell({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Link href="/dashboard/ai" onClick={onClose ?? closePanel} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100">범용 AI 대화</Link>
+          <Link href="/dashboard/chat" onClick={onClose ?? closePanel} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100">Agent 전체 화면</Link>
           {showFullscreenToggle ? (
             <button
               type="button"

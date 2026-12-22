@@ -1,5 +1,6 @@
 "use client";
 import { uploadToPreparedTarget } from "@/lib/documents/upload-to-prepared";
+import { contentTypeForFilename, sha256Hex } from "@/lib/documents/upload-helpers";
 
 import { UploadDropArea } from "@/components/upload/upload-drop-area";
 import { useMemo, useState } from "react";
@@ -92,30 +93,6 @@ function canonicalFilename(partnerName: string, documentType: string, sourceName
   return `${partnerName}_${label}.${ext}`;
 }
 
-function contentTypeFor(name: string) {
-  const ext = extension(name);
-  const map: Record<string,string> = {
-    pdf:"application/pdf",
-    xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    xls:"application/vnd.ms-excel",
-    ppt:"application/vnd.ms-powerpoint",
-    pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    doc:"application/msword",
-    docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    png:"image/png",
-    jpg:"image/jpeg",
-    jpeg:"image/jpeg"
-  };
-  return map[ext] ?? "application/octet-stream";
-}
-
-async function sha256(file: File) {
-  const data = await file.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest))
-    .map((v) => v.toString(16).padStart(2,"0"))
-    .join("");
-}
 
 function candidateScore(candidate: Candidate) {
   const r = candidate.row;
@@ -209,7 +186,7 @@ export function HistoricalPartnerDocumentsUpload() {
             out.skipped += 1;
             continue;
           }
-          const file = new File([blob], name, { type: contentTypeFor(name) });
+          const file = new File([blob], name, { type: contentTypeForFilename(name) });
           Object.defineProperty(file, "webkitRelativePath", {
             value: `${zipFile.name.replace(/\.zip$/i,"")}/${entry.name}`,
             configurable: true
@@ -298,14 +275,14 @@ export function HistoricalPartnerDocumentsUpload() {
         setStage(`Connect 반영 중 ${i + 1}/${selected.length} · ${m.matched_partner_name} · ${TYPE_LABEL[m.document_type] ?? m.document_type}`);
 
         try {
-          const hash = await sha256(c.file);
+          const hash = await sha256Hex(c.file);
           const metadata = {
             document_type: m.document_type,
             display_name: TYPE_LABEL[m.document_type] ?? m.document_type,
             original_filename: canonical,
             file_size: c.file.size,
             file_hash: hash,
-            content_type: contentTypeFor(canonical),
+            content_type: contentTypeForFilename(canonical),
             received_date: c.row.received_date,
             note: `과거 파트너 제출자료 최신화 · 원본: ${c.zipName} / ${c.path}`
           };
@@ -329,9 +306,9 @@ export function HistoricalPartnerDocumentsUpload() {
           }
 
           const uploadFile = new File([await c.file.arrayBuffer()], canonical, {
-            type: contentTypeFor(canonical)
+            type: contentTypeForFilename(canonical)
           });
-          await uploadToPreparedTarget(prepared, uploadFile, contentTypeFor(canonical));
+          await uploadToPreparedTarget(prepared, uploadFile, contentTypeForFilename(canonical));
 
           const finalizeResponse = await fetch(
             `/api/partners/${m.matched_partner_id}/documents/direct-upload/finalize`,

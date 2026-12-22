@@ -16,6 +16,7 @@ import {
 import { useId, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { uploadOptimizedPartnerDocument } from "@/lib/documents/optimized-signed-upload";
+import { contentTypeForFilename, sha256Hex } from "@/lib/documents/upload-helpers";
 import { classifyDocumentType } from "@/lib/documents/classify";
 import {
   ALLOWED_DOCUMENT_EXTENSIONS,
@@ -157,32 +158,12 @@ function extensionOf(name: string): string {
   return name.split(".").pop()?.toLowerCase() ?? "";
 }
 
-function contentTypeFor(name: string): string {
-  const ext = extensionOf(name);
-  if (ext === "pdf") return "application/pdf";
-  if (ext === "xlsx") return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-  if (ext === "xls") return "application/vnd.ms-excel";
-  if (ext === "ppt") return "application/vnd.ms-powerpoint";
-  if (ext === "pptx") return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-  if (ext === "doc") return "application/msword";
-  if (ext === "docx") return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
-  if (ext === "png") return "image/png";
-  return "application/octet-stream";
-}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
 }
 
-async function sha256(file: File): Promise<string> {
-  const buffer = await file.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", buffer);
-  return Array.from(new Uint8Array(digest))
-    .map((value) => value.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 export function PartnerOnboardingPackageUploadSection() {
   const fieldId = useId();
@@ -268,7 +249,7 @@ export function PartnerOnboardingPackageUploadSection() {
         extracted = await Promise.all(entries.map(async (entry) => {
           const name = basename(entry.name);
           const blob = await entry.async("blob");
-          return new File([blob], name, { type: contentTypeFor(name), lastModified: Date.now() });
+          return new File([blob], name, { type: contentTypeForFilename(name), lastModified: Date.now() });
         }));
       }
       if (extracted.length === 0) throw new Error("선택한 폴더에 문서가 없습니다.");
