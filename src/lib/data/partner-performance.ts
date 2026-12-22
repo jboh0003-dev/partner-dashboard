@@ -1,3 +1,9 @@
+/**
+ * 구 실적 스냅샷 읽기 전용 데이터 계층.
+ * 금액 정본은 CXMS 기반 매출분석(/dashboard/revenue)이다.
+ * 이 모듈은 파트너 상세와 Partner Agent가 과거 엑셀 스냅샷을 참고 조회할 때만 쓰며,
+ * 새 구 실적 업로드·매칭으로 금액을 갱신하지 않는다. 테이블 데이터는 삭제하지 않는다.
+ */
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isFy26, isRegisteredYear2026 } from "@/lib/performance/format";

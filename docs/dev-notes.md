@@ -61,3 +61,10 @@ Unique index(`partner_no`, `business_number`)는 **DB 중복 정리 후** partia
   RPC `partner_storage_usage_bytes`, `partner-policy-documents` 버킷).
   재실행 안전하게 작성했고, 운영 DB 적용 전 실제 스키마 대조가 필요하다.
 - `.env.local.example`에 코드에서 사용하는 환경변수 이름 전체와 용도 기록 (값 없음).
+
+## 금액 정본: CXMS 매출분석 (2026-12-22)
+
+- 수주·매출 금액의 정본은 CXMS 기반 매출분석(`/dashboard/revenue`)이다.
+- 구 실적(performance) 화면·업로드·매칭·내보내기 API는 종료했고, 옛 주소는 매출분석으로 redirect하거나 410을 반환한다.
+- `partner_performance_snapshots`, `partner_pipeline_opportunities`, `partner_revenue_records` 등 구 테이블 데이터는 삭제하지 않는다. 파트너 상세와 Partner Agent의 과거 스냅샷 참고 조회에만 읽기 전용으로 쓴다.
+- 구 스냅샷 금액을 CXMS 금액과 합산하거나 정본처럼 표시하지 않는다.

@@ -14,7 +14,7 @@ function pipelineResult(partial: Partial<SearchResult> & Pick<SearchResult, "ans
     items: [],
     matchStrategy: "none",
     confidence: 1,
-    sources: [{ type: "partner_knowledge", label: "엑셀 업로드 기반 파트너 파이프라인 DB" }],
+    sources: [{ type: "partner_knowledge", label: "구 엑셀 스냅샷(참고용 · 금액 정본은 CXMS 매출분석)" }],
     ...partial
   };
 }
@@ -117,7 +117,7 @@ export async function handlePipelineLookup(
           ? `2025 파트너 매출 Top 10 (${latest.snapshot_date} 기준)\n${lines.join("\n")}`
           : "현재 등록된 데이터에서 확인되지 않습니다.",
       empty: lines.length === 0,
-      sources: [{ type: "partner_knowledge", label: "파트너 매출 DB" }],
+      sources: [{ type: "partner_knowledge", label: "구 엑셀 스냅샷(참고용 · 금액 정본은 CXMS 매출분석)" }],
       menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }]
     });
   }

@@ -42,7 +42,6 @@ export function isAdminOnlyDashboardPath(pathname: string): boolean {
     "/dashboard/contract-export",
     "/dashboard/upload-hub",
     "/dashboard/upload",
-    "/dashboard/performance/upload",
     "/dashboard/trainings/tech-partner-upload",
     "/dashboard/events/upload",
     "/dashboard/policy/upload",

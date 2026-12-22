@@ -166,7 +166,7 @@ export async function POST(request: Request) {
       .eq("id", importJobId);
 
     revalidatePath("/dashboard");
-    revalidatePath("/dashboard/performance");
+    revalidatePath("/dashboard/revenue");
 
     return NextResponse.json({
       ok: true,

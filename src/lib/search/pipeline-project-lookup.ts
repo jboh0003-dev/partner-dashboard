@@ -20,7 +20,7 @@ export async function lookupOpportunityByProjectCode(projectCode: string): Promi
       partners: [],
       contacts: [],
       items: [],
-      sources: [{ type: "partner_knowledge", label: "파트너 파이프라인 DB" }],
+      sources: [{ type: "partner_knowledge", label: "구 엑셀 스냅샷(참고용 · 금액 정본은 CXMS 매출분석)" }],
       matchStrategy: "none",
       menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }]
     };
@@ -45,7 +45,7 @@ export async function lookupOpportunityByProjectCode(projectCode: string): Promi
       partners: [],
       contacts: [],
       items: [],
-      sources: [{ type: "partner_knowledge", label: "파트너 파이프라인 DB" }],
+      sources: [{ type: "partner_knowledge", label: "구 엑셀 스냅샷(참고용 · 금액 정본은 CXMS 매출분석)" }],
       matchStrategy: "none",
       menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }]
     };
@@ -80,7 +80,7 @@ export async function lookupOpportunityByProjectCode(projectCode: string): Promi
         href: partnerId ? `/dashboard/revenue?partner=${partnerId}` : "/dashboard/revenue"
       }
     ],
-    sources: [{ type: "partner_knowledge", label: "파트너 파이프라인 DB" }],
+    sources: [{ type: "partner_knowledge", label: "구 엑셀 스냅샷(참고용 · 금액 정본은 CXMS 매출분석)" }],
     matchStrategy: "exact",
     menuLinks: [{ label: "매출분석", href: "/dashboard/revenue" }]
   };
