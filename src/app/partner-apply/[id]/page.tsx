@@ -1,16 +1,6 @@
-import { PartnerApplyWizard } from "@/components/partner-apply/partner-apply-wizard";
+import PartnerApplyClosedPage from "../page";
 
-type Props = {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ token?: string }>;
-};
-
-export default async function PartnerApplyResumePage({ params, searchParams }: Props) {
-  const { id } = await params;
-  const { token } = await searchParams;
-  return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-100 to-slate-50 px-4 py-10">
-      <PartnerApplyWizard initialId={id} initialToken={token} />
-    </main>
-  );
+// 기존 신청 이어쓰기 링크도 종료 안내로 보낸다.
+export default function PartnerApplyResumeClosedPage() {
+  return <PartnerApplyClosedPage />;
 }

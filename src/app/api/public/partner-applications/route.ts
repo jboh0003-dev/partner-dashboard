@@ -1,3 +1,7 @@
+import { partnerPortalGone } from "@/lib/partner-applications/portal-gone";
+
+// 외부 파트너 신청 포털 종료 — 신규 접수/조회/제출을 받지 않는다. 데이터는 보존.
 export async function POST() {
-  return Response.json({ ok: false, message: "신규 파트너 신청 접수가 종료되었습니다." }, { status: 410 });
+  return partnerPortalGone();
 }
+

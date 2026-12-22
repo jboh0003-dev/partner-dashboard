@@ -78,7 +78,6 @@ const NAV_GROUPS: NavGroup[] = [
           { href: "/dashboard/documents", label: "파트너 문서", icon: FileText },
           { href: "/dashboard/platinum-upgrade", label: "플래티넘 승급", icon: ArrowUpCircle },
           { href: "/dashboard/revenue", label: "매출분석", icon: FileSpreadsheet },
-          { href: "/dashboard/partner-applications", label: "파트너 신청 관리", icon: ClipboardCheck }
         ]
       }
     ]
