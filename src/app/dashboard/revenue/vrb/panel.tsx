@@ -4,8 +4,8 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import type {Row,Config} from "./gateway";
 import {sync} from "./actions";
+import {formatWon as won} from "@/lib/cxms/amounts";
 const btn="rounded-lg border px-4 py-2 text-sm font-bold disabled:opacity-50";
-const won=(x?:number|null)=>x==null?"—":x.toLocaleString("ko-KR")+"원";
 type Group={code:string;names:string[];expected:number|null;sales:number|null};
 export function Panel({rows,fields,time,groups,connected,diagnostic,attempted}:{connected:boolean;diagnostic:string;attempted:string;rows:Row[];fields:string[];time:string;groups:Group[]}){
  const [busy,set]=useState(false),[msg,tell]=useState(""),[q,search]=useState(""),[scope,filter]=useState("전체"),[settings,show]=useState(false),[limit,more]=useState(100);

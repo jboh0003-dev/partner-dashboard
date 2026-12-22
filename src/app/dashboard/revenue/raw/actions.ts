@@ -1,8 +1,8 @@
 "use server";
 import {requireAdmin} from "@/lib/auth/require-admin";
 import {createAdminClient} from "@/lib/supabase/admin";
-import {applyDecisions,partnerDirectory} from "../storage";
-import {kinds} from "../decisions";
+import {applyDecisions,partnerDirectory} from "@/lib/cxms/storage";
+import {kinds} from "@/lib/cxms/decisions";
 import {revalidatePath} from "next/cache";
 
 export async function readRaw(){

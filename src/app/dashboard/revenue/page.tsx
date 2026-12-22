@@ -1,7 +1,7 @@
 import {koreaDay} from "@/components/dashboard/revenue-series";
 import { redirect } from "next/navigation";
 import { getCachedViewerAuthContext } from "@/lib/auth/require-admin";
-import { canViewRevenue, currentReport, partnerDirectory } from "./storage";
+import { canViewRevenue, currentReport, partnerDirectory } from "@/lib/cxms/storage";
 import {Approve} from "./pc-sync";
 import Revenue from "./revenue";
 

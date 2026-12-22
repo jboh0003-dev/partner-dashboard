@@ -1,9 +1,10 @@
 import Link from "next/link";
 import {useState} from "react";
 import {ChevronLeft,Download,Search} from "lucide-react";
-import {norm,type Snapshot,type ReviewSale} from "./model";
-import {format as fmt,type Project} from "./projects";
-import {salesRef} from "./sales-data";
+import {norm,type Snapshot,type ReviewSale} from "@/lib/cxms/model";
+import type {Project} from "@/lib/cxms/projects";
+import {formatAmount as fmt} from "@/lib/cxms/amounts";
+import {salesRef} from "@/lib/cxms/sales-data";
 import {Period} from "./period";
 import {Setup} from "./pc-sync";
 

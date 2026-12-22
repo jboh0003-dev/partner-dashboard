@@ -2,19 +2,20 @@
 import {useState,useMemo} from "react";
 import Link from "next/link";
 import {Search} from "lucide-react";
-import {type Item,type Partner,type Snapshot,sumAmounts} from "./model";
+import {type Item,type Partner,type Snapshot,isLegacyCxmsReport} from "@/lib/cxms/model";
+import {formatAmount,sumAmounts} from "@/lib/cxms/amounts";
 
 import {Period,thisYear} from "./period";
 import {Sales} from "./sales";
 import {ProjectRecord} from "./project-record";
 import {Setup} from "./pc-sync";
 import {ImportButton} from "./import-button";
-import {buildProjects,groups,hasBreakdown,projectSearch,summarize} from "./projects";
+import {buildProjects,groups,hasBreakdown,projectSearch,summarize} from "@/lib/cxms/projects";
 import {Comparison,KPIs} from "./comparison";
 const box="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const btn="rounded-lg border px-3 py-2 text-sm font-semibold transition hover:border-slate-500";
 const types=["영업기회","수주","매출"];
-const fmt=(n:number)=>n.toLocaleString("ko-KR",{maximumFractionDigits:3});
+const fmt=(n:number)=>formatAmount(n);
 const total=sumAmounts;
 const stamp=(time:string)=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(time));
 
@@ -51,6 +52,7 @@ export default function Revenue({today,admin,directory,snapshot,selected,initial
    {admin?<Setup open/>:<section className={box}>관리자가 실적을 등록하면 여기에 표시됩니다.</section>}
  </main>;
  return <div className="space-y-4">
+   {isLegacyCxmsReport(snapshot.report)&&<p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-semibold text-amber-900">구형식 수집본입니다. 분해금액·제외 사유 등 일부 정보가 없어 기능이 제한됩니다. 재동기화가 필요합니다.</p>}
    <nav className="flex gap-5 border-b text-sm font-semibold" aria-label="분석 화면">
     {["매출분석","사업 추적"].map((title,i)=><button key={title} className={"border-b-2 px-1 pb-3 "+(tracker===!!i?"border-slate-950 text-slate-950":"border-transparent text-slate-500")} aria-pressed={tracker===!!i} onClick={()=>{if(tracker!==!!i)changeView(!!i)}}>{title}</button>)}
    </nav>

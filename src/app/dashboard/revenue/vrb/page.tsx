@@ -1,6 +1,6 @@
 import {requireAdmin} from "@/lib/auth/require-admin";
 import {createAdminClient} from "@/lib/supabase/admin";
-import {currentReport,partnerDirectory} from "../storage";
+import {currentReport,partnerDirectory} from "@/lib/cxms/storage";
 import {koreaDay} from "@/components/dashboard/revenue-series";
 import {redirect} from "next/navigation";
 import {Panel} from "./panel";

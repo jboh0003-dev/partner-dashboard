@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState} from "react";
 import {ChevronDown,ChevronRight} from "lucide-react";
-import type {Item} from "./model";
-import {format,hasBreakdown,type Project} from "./projects";
-import {missing,salesRef,type Mode} from "./sales-data";
+import type {Item} from "@/lib/cxms/model";
+import {hasBreakdown,type Project} from "@/lib/cxms/projects";
+import {formatAmount as format} from "@/lib/cxms/amounts";
+import {missing,salesRef,type Mode} from "@/lib/cxms/sales-data";
 import {ProjectRecord} from "./project-record";
 
 type Props={project:Project;sale:Item;value:number|null;mode:Mode;partner:string;

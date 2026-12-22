@@ -1,8 +1,8 @@
 "use client";
 import {useRef,useState} from "react";
 import {FileUp,LoaderCircle} from "lucide-react";
-import {projectExport} from "./source";
-import type {Snapshot} from "./model";
+import {projectExport} from "@/lib/cxms/source";
+import type {Snapshot} from "@/lib/cxms/model";
 
 async function readExport(file:File) {
   if(!file.size)throw Error("빈 파일입니다. CXMS_Local.json의 크기를 확인하세요.");

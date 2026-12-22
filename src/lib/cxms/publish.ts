@@ -3,9 +3,9 @@ import { gunzipSync } from "node:zlib";
 import { isDeepStrictEqual } from "node:util";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { currentReport, partnerDirectory } from "@/app/dashboard/revenue/storage";
-import { parseCXMS } from "@/app/dashboard/revenue/model";
-import { projectExport } from "@/app/dashboard/revenue/source";
+import { currentReport, partnerDirectory } from "@/lib/cxms/storage";
+import { parseCXMS } from "@/lib/cxms/model";
+import { projectExport } from "@/lib/cxms/source";
 
 function fail(status:number,message:string) {
   return Response.json({ok:false,message},{status,headers:{"Cache-Control":"private, no-store"}});

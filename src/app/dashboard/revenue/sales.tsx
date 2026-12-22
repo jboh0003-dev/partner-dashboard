@@ -1,9 +1,10 @@
 import {useMemo,useState} from "react";
 import {ChevronDown,ChevronRight,Download,Search,RotateCcw,BookOpen,RefreshCw,CheckCircle2,X,ArrowUpRight} from "lucide-react";
 import Link from "next/link";
-import type {Partner,Snapshot} from "./model";
-import {buildProjects,format as fmt} from "./projects";
-import {analyze,aggregate,modes,salesRef,sum,missing,matches,type Mode} from "./sales-data";
+import type {Partner,Snapshot} from "@/lib/cxms/model";
+import {buildProjects} from "@/lib/cxms/projects";
+import {formatAmount as fmt,sumNullable} from "@/lib/cxms/amounts";
+import {analyze,aggregate,modes,salesRef,missing,matches,type Mode} from "@/lib/cxms/sales-data";
 import {Setup} from "./pc-sync";
 import {ImportButton} from "./import-button";
 import {SaleDetail} from "./sale-detail";
@@ -33,7 +34,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
  const totals=modes.map(m=>{
    const data=get(m,"전체");
    const lines=data.result.flatMap(g=>g.lines);
-   return {m,data,lines,value:sum(lines),unlinked:data.result.reduce((n,g)=>n+g.lines.filter(l=>missing(g.p,l.item)).length,0)};
+   return {m,data,lines,value:sumNullable(lines.map(x=>x.value)),unlinked:data.result.reduce((n,g)=>n+g.lines.filter(l=>missing(g.p,l.item)).length,0)};
  });
  const base=totals.find(t=>t.m===mode)!;
  const {result,candidates,unknown}=scope==="전체"?base.data:get(mode,scope);
@@ -41,7 +42,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
  const shown=result.filter(g=>!product||product===g.label);
  if(sort==="금액순")shown.sort((a,b)=>(b.value??-Infinity)-(a.value??-Infinity));
  const lines=shown.flatMap(g=>g.lines);
- const total=sum(lines);
+ const total=sumNullable(lines.map(x=>x.value));
  const heading=labels[mode];
  const partners=aggregate(shown,g=>g.p.id);
  const rankType=selected?"고객사":rank==="제품"&&mode!=="솔루션"?"파트너":rank;
@@ -80,7 +81,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
     {selected&&<Link href={"/dashboard/partners/"+selected} className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700">파트너 상세<ArrowUpRight size={15}/></Link>}
     {!!annual.length&&<Link prefetch={false} href={"/dashboard/revenue?business=all&partner="+encodeURIComponent(selected)+"&through="+today}
       className="inline-flex flex-wrap items-center gap-x-2 rounded-lg bg-blue-50 px-3 py-2 text-sm font-bold text-blue-800 hover:bg-blue-100">
-       {title(selected)} 올해 전체 매출 <span className="tabular-nums">{annual.length}건 · {fmt(sum(annual))}원</span><ArrowUpRight size={15}/>
+       {title(selected)} 올해 전체 매출 <span className="tabular-nums">{annual.length}건 · {fmt(sumNullable(annual.map(x=>x.value)))}원</span><ArrowUpRight size={15}/>
     </Link>}
     <span className={muted}>CXMS 결재완료 · {stamp(snapshot.report.time)} 기준</span>
    </div>

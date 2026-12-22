@@ -1,7 +1,7 @@
-import {applyDecisions} from "@/app/dashboard/revenue/storage";
+import {applyDecisions} from "@/lib/cxms/storage";
 import {requireAdmin} from "@/lib/auth/require-admin";
 import {createAdminClient} from "@/lib/supabase/admin";
-import type {Item} from "@/app/dashboard/revenue/model";
+import type {Item} from "@/lib/cxms/model";
 
 export const dynamic="force-dynamic";
 function reply(status:number,value:object={}){

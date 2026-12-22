@@ -24,6 +24,7 @@
     "test:partner-application": "npx tsx scripts/test-partner-application.ts",
     "test:official-stats-exclude": "npx tsx scripts/test-official-stats-exclude.ts",
     "test:auth-redirect": "npx tsx scripts/test-auth-redirect.ts",
+    "test:cxms": "npx tsx scripts/test-cxms.ts",
     "storage:audit": "npx tsx scripts/storage-audit.ts",
     "storage:cleanup": "npx tsx scripts/storage-cleanup.ts"
   },

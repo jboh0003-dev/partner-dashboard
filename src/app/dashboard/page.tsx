@@ -9,7 +9,7 @@ import { PartnerCompositionSection } from "@/components/dashboard/partner-compos
 import { RevenueOverview } from "@/components/dashboard/revenue-overview";
 import { prepareOverview } from "@/components/dashboard/revenue-series";
 import { getCachedViewerAuthContext } from "@/lib/auth/require-admin";
-import { canViewRevenue, currentReport, partnerDirectory } from "./revenue/storage";
+import { canViewRevenue, currentReport, partnerDirectory } from "@/lib/cxms/storage";
 import { fetchDashboardRuntimeStats } from "@/lib/data/dashboard-runtime";
 
 export const dynamic = "force-dynamic";

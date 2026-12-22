@@ -1,4 +1,4 @@
-import type {Item,Partner} from "@/app/dashboard/revenue/model";
+import type {Item,Partner} from "@/lib/cxms/model";
 
 export const categories=["전체 매출","솔루션","유지보수"] as const;
 export type Category=typeof categories[number];

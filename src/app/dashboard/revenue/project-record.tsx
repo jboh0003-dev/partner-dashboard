@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
-import type {Item,RecordDetail} from "./model";
-import type {Project} from "./projects";
+import type {Item,RecordDetail} from "@/lib/cxms/model";
+import type {Project} from "@/lib/cxms/projects";
 
 type RecordRow=RecordDetail & {kind:string;ref:string;date:string};
 type Props={project:Project;version:string;sale?:Item};

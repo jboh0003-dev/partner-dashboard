@@ -2,9 +2,9 @@
 import Link from "next/link";
 import {useState} from "react";
 import {useRouter} from "next/navigation";
-import {kinds,type Entry} from "../decisions";
-import {format} from "../projects";
-import {norm} from "../model";
+import {kinds,type Entry} from "@/lib/cxms/decisions";
+import {formatAmount as format} from "@/lib/cxms/amounts";
+import {norm} from "@/lib/cxms/model";
 import {saveRaw,type readRaw} from "./actions";
 import {Setup} from "../pc-sync";
 

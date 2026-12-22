@@ -1,8 +1,9 @@
 import {ProjectRecord} from "./project-record";
 import {useState} from "react";
 import {ChevronDown,ChevronRight} from "lucide-react";
-import {accuracy,format as fmt,hasBreakdown,summarize,type Project} from "./projects";
-import {sumAmounts,type Item} from "./model";
+import {accuracy,hasBreakdown,summarize,type Project} from "@/lib/cxms/projects";
+import {formatAmount as fmt,sumAmounts} from "@/lib/cxms/amounts";
+import type {Item} from "@/lib/cxms/model";
 
 const box="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const line="flex flex-wrap items-baseline justify-between gap-2";
