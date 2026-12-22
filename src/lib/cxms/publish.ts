@@ -3,7 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { isDeepStrictEqual } from "node:util";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { currentReport, partnerDirectory } from "@/lib/cxms/storage";
+import { archiveCurrentSnapshot, currentReport, partnerDirectory } from "@/lib/cxms/storage";
 import { parseCXMS } from "@/lib/cxms/model";
 import { projectExport } from "@/lib/cxms/source";
 
@@ -34,6 +34,7 @@ export async function publishReport(input:Buffer,compressed:boolean,adminId:stri
       return fail(422,"결재완료 매출 금액이 비어 있습니다. 기존 자료는 유지했습니다.");
     }
     const db=createAdminClient();
+    await archiveCurrentSnapshot();
     const {data:version,error}=await db.rpc("publish_partner_cxms",{
       p_report:report,p_admin:adminId,p_expected:expected
     });

@@ -170,7 +170,19 @@ if __name__ == "__main__":
 export async function GET(req:Request){
   const auth=await requireAdmin();
   if(!auth.ok || auth.role!=="admin")return new Response(null,{status:403});
-  const detailed=new URL(req.url).searchParams.get("details")==="1";
+  const params=new URL(req.url).searchParams;
+  if(params.get("bat")==="1"){
+    const bat=["@echo off","chcp 65001 >nul",'cd /d "%~dp0"',
+      'if not exist "%~dp0CXMS_Sync_Details_v4.py" (echo CXMS_Sync_Details_v4.py 파일이 같은 폴더에 없습니다. 매출분석 화면에서 먼저 받으세요. & pause & exit /b 1)',
+      'py "%~dp0CXMS_Sync_Details_v4.py"',"pause",""].join("\r\n");
+    return new Response(bat,{headers:{
+      "Content-Type":"application/octet-stream",
+      "Content-Disposition":'attachment; filename="CXMS_Sync_Run.bat"',
+      "Cache-Control":"private, no-store",
+      "X-Content-Type-Options":"nosniff"
+    }});
+  }
+  const detailed=params.get("details")==="1";
   const name=detailed?"CXMS_Sync_Details_v4.py":"CXMS_Sync_v3.py";
   const client=detailed?collector.replace('INCLUDE_DETAILS = "--details" in sys.argv','INCLUDE_DETAILS = True'):collector;
   return new Response(client,{headers:{

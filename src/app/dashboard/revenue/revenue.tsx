@@ -183,7 +183,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
  {items.length>15&&<button className={btn+" mt-3"} onClick={()=>more(!expand)}>{expand?"접기":"전체 보기"}</button>}</section>
  <div className="space-y-1 text-sm leading-6 text-slate-600">
  <p>인벤토리의 계약업체를 우선 적용합니다. 파트너를 식별하지 못하면 수주 고객사와 단일 매출 파트너 순으로 대조합니다. 매출은 수주 코드 연결 여부와 관계없이 해당 사업의 결재완료 건을 합산합니다. 수주·매출은 총액 기준입니다. 효성으로 시작하는 명칭은 효성인포메이션시스템에 포함합니다.</p>{admin&&<p>전체 제외 행 · 연결 불가 {report.skipped.unmatched} · 파트너 상충 {report.skipped.conflict} · 식별코드 누락 또는 중복 {report.skipped.invalid} · 결재 전 {report.skipped.pending}</p>}
- <p>제품 필터는 하단 영업기회 분석에만 적용됩니다. 금액이 없는 건은 미입력으로 표시하며 매출액이나 예상액으로 대체하지 않습니다.</p></div> {admin&&<Setup/>}
+ <p>제품 필터는 하단 영업기회 분석에만 적용됩니다. 금액이 없는 건은 미입력으로 표시하며 매출액이나 예상액으로 대체하지 않습니다.</p></div> {admin&&<Setup version={snapshot.version}/>}
  {admin&&<details className="rounded-xl border bg-white px-4 py-3 text-sm">
  <summary className="cursor-pointer font-semibold">전체 실적 검증 · {report.checks.some(c=>c.missing)?"금액 누락 확인 필요":"집계액과 제외액의 합이 원본과 일치"} · 수주 {report.checks[0].excluded}건 / 결재완료 매출 {report.checks[1].excluded}건 제외</summary>
  <p className="my-3 text-xs text-slate-600">인벤토리 미연결 사업을 포함한 필터 적용 전 기준입니다. 미입력 건은 집계 금액에서 제외합니다. 매출 {report.sales}건 중 결재 전 {report.sales-report.checks[1].count}건은 대조 대상에서 뺐습니다. 업체 미일치, 중복, 연결 불가 등으로 제외한 내역은 별도 표시합니다.</p>

@@ -49,3 +49,43 @@ export async function applyDecisions(report:Snapshot["report"]){
  }
  return reconcile(report,saved,saved.length?new Set((await partnerDirectory()).map(p=>p.id)):undefined);
 }
+
+export type CxmsHistoryEntry = {
+  id:string; versionId:string; collectedAt:string; savedAt:string; archivedAt:string;
+  orders:number|null; sales:number|null; approvedCount:number|null; approvedTotal:number|null;
+};
+
+// Returns null when the history migration has not been applied yet.
+export async function listCxmsHistory():Promise<CxmsHistoryEntry[]|null> {
+  const {data,error}=await createAdminClient().from("partner_cxms_history")
+    .select("id,version_id,collected_at,saved_at,archived_at,orders,sales,approved_count,approved_total")
+    .order("archived_at",{ascending:false}).limit(10);
+  if(error)return null;
+  return data.map(r=>({
+    id:String(r.id),versionId:String(r.version_id),collectedAt:String(r.collected_at),
+    savedAt:String(r.saved_at),archivedAt:String(r.archived_at),
+    orders:r.orders==null?null:Number(r.orders),sales:r.sales==null?null:Number(r.sales),
+    approvedCount:r.approved_count==null?null:Number(r.approved_count),
+    approvedTotal:r.approved_total==null?null:Number(r.approved_total),
+  }));
+}
+
+// Best-effort archive of the outgoing snapshot before publish replaces it.
+// The publish RPC archives again (unique version_id), so this only matters
+// as a safety net; any failure (e.g. migration not applied) is ignored so
+// syncing never breaks.
+export async function archiveCurrentSnapshot():Promise<void> {
+  try {
+    const db=createAdminClient();
+    const {data}=await db.from("partner_cxms_current")
+      .select("version_id,collected_at,saved_at,saved_by,report").eq("singleton",true).maybeSingle();
+    if(!data)return;
+    const report=data.report as Snapshot["report"];
+    await db.from("partner_cxms_history").upsert({
+      version_id:data.version_id,collected_at:data.collected_at,saved_at:data.saved_at,
+      saved_by:data.saved_by,orders:report.orders??null,sales:report.sales??null,
+      approved_count:report.checks?.[1]?.count??null,
+      approved_total:report.checks?.[1]?.original??null,report,
+    },{onConflict:"version_id",ignoreDuplicates:true});
+  } catch { /* history is optional until the migration is applied */ }
+}

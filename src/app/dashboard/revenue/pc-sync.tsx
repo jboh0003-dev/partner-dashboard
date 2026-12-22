@@ -1,9 +1,10 @@
 "use client";
 import {useEffect,useState} from "react";
-import {Check,Copy,Download,RefreshCw} from "lucide-react";
+import {Check,Copy,Download,MousePointerClick,RefreshCw} from "lucide-react";
+import {CxmsHistory} from "./history";
 
 const baseCommand='python "$env:USERPROFILE\\Downloads\\CXMS_Sync_v3.py"';
-export function Setup({open=false}:{open?:boolean}) {
+export function Setup({open=false,version=null}:{open?:boolean;version?:string|null}) {
   const [copied,mark]=useState("");
   const [manual,show]=useState("");
   async function copy(details:boolean){
@@ -18,10 +19,12 @@ export function Setup({open=false}:{open?:boolean}) {
     <p className="mt-3 text-sm leading-6 text-slate-700">목동 VPN에 연결하고 아래 파일을 실행하세요. DB 비밀번호를 입력한 뒤 자동으로 열린 화면에서 확인번호 6자리를 입력하면 모든 사업이 한 번에 갱신됩니다.</p>
     <div className="mt-4 flex flex-wrap items-center gap-3">
       <a className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white" href="/api/import/cxms/desktop?details=1" download="CXMS_Sync_Details_v4.py"><Download size={16}/>건별 상세 갱신 파일 받기 · v4</a>
+      <a className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm font-semibold" href="/api/import/cxms/desktop?bat=1" download="CXMS_Sync_Run.bat"><MousePointerClick size={15}/>더블클릭 실행 파일 받기</a>
       <button className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm font-semibold" onClick={()=>copy(true)}>
         {copied.includes("Details_v4")?<Check size={15}/>:<Copy size={15}/>}{copied.includes("Details_v4")?"PowerShell에 붙여넣으세요":"상세 갱신 명령 복사"}
       </button>
     </div>
+    <p className="mt-2 text-xs leading-5 text-slate-600">수집 파일과 실행 파일을 같은 폴더에 두고 CXMS_Sync_Run.bat을 더블클릭하면 PowerShell 명령 없이 실행됩니다.</p>
     <p className="mt-2 text-xs leading-5 text-slate-600">영업 담당·부서, 계약 정보, 수주 기록 원문·상태, 매출 사용자 ID·청구 정보를 실적과 함께 저장합니다. 상세 기록과 파트너 집계 외 매출은 갱신을 승인한 관리자만 볼 수 있습니다.</p>
     <details className="mt-3 text-sm">
       <summary className="cursor-pointer font-semibold text-slate-700">영업 기록 없이 실적만 갱신</summary>
@@ -30,6 +33,7 @@ export function Setup({open=false}:{open?:boolean}) {
       <button className="underline" onClick={()=>copy(false)}>{copied===baseCommand?"PowerShell에 붙여넣으세요":"실적 전용 명령 복사"}</button></div>
     </details>
     {manual&&<code className="mt-3 block select-all break-all rounded-lg bg-slate-100 p-3 text-sm">{manual}</code>}
+    <CxmsHistory version={version}/>
   </details>;
 }
 
