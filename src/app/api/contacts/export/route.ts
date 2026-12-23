@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireProfileAuth } from "@/lib/auth/require-admin";
@@ -67,7 +68,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : "인력 엑셀 다운로드 실패" },
+      { message: publicErrorMessage(error, "인력 엑셀 다운로드 실패") },
       { status: 500 }
     );
   }

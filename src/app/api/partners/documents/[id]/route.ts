@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -57,7 +58,7 @@ export async function PATCH(
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "문서 수정 실패"
+        message: publicErrorMessage(error, "문서 수정 실패")
       },
       { status: 400 }
     );
@@ -107,7 +108,7 @@ export async function DELETE(
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "문서 삭제 실패"
+        message: publicErrorMessage(error, "문서 삭제 실패")
       },
       { status: 400 }
     );

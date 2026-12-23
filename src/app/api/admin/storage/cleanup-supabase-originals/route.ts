@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
         skipped += 1;
         failures.push({
           path: object.path,
-          message: e instanceof Error ? e.message : "원본 삭제 실패"
+          message: publicErrorMessage(e, "원본 삭제 실패")
         });
       }
     }
@@ -98,7 +99,7 @@ export async function POST(request: Request) {
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "Supabase 원본 삭제 실패" },
+      { ok: false, message: publicErrorMessage(error, "Supabase 원본 삭제 실패") },
       { status: 500 }
     );
   }

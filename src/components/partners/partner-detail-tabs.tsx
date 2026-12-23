@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -21,6 +21,7 @@ import { ContactTagsBadges } from "@/components/contacts/contact-tags-badges";
 import { mergePartnerOrganizationContacts } from "@/lib/contacts/organization-merge";
 import { DOCUMENT_TYPE_LABEL } from "@/lib/constants";
 import { getDisplayPartnerGrade, getDisplayPartnerGradeLabel } from "@/lib/partners/grade";
+import { formatBusinessNumberDisplay } from "@/lib/partner-application/contract-dates";
 import { PartnerBasicInfoEditModal } from "@/components/partners/partner-basic-info-edit-modal";
 import { PartnerOrganizationAdminPanel } from "@/components/partners/partner-organization-admin-panel";
 import { PartnerDocumentsTab } from "@/components/partners/partner-documents-tab";
@@ -227,7 +228,7 @@ function BasicInfoTab({
     ["등급 변경 원문", partner.grade_change_raw ?? partner.grade_raw ?? "-"],
     ["광역그룹", partner.region_group ?? "-"],
     ["영업담당자", partner.sales_owner ?? "-"],
-    ["사업자번호", partner.business_number ?? "-"],
+    ["사업자번호", partner.business_number ? formatBusinessNumberDisplay(partner.business_number) : "-"],
     ["대표이사", partner.ceo_name ?? "-"],
     ["설립일자", partner.founded_date ? formatDate(partner.founded_date) : "-"],
     ["신용등급", partner.credit_rating ?? "-"],

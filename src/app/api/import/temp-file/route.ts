@@ -1,8 +1,12 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { uploadTempImportFile } from "@/lib/imports/import-logs";
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const formData = await request.formData();
     const file = formData.get("file");
@@ -20,7 +24,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "임시 파일 업로드 실패"
+        message: publicErrorMessage(error, "임시 파일 업로드 실패")
       },
       { status: 400 }
     );

@@ -1,6 +1,7 @@
 import {norm,type Item} from "./model";
 import {hasBreakdown,type Project} from "./projects";
 import {sumNullable} from "./amounts";
+import {isApprovedSale,isCountableSaleValue,saleValue} from "./sales-policy";
 
 export type Mode="솔루션"|"유지보수"|"전체 매출";
 export const modes:Mode[]=["전체 매출","솔루션","유지보수"];
@@ -14,10 +15,11 @@ export function salesRef(s:Item){
 }
 export function missing(p:Project,s:Item){
  const order=!!s.order&&p.orders.some(o=>o.order===s.order);
- return [p.vrb===""?"VRB 미연결":"",order?"":"수주 미연결"].filter(Boolean).join(" · ");
+ return p.inventory?(order?"":"수주 미연결"):(order?"인벤토리 미연결":"모두 미연결");
 }
 export function matches(scope:string,reason:string){
- return scope==="전체"||reason.includes(scope);
+ return scope==="미연결"?!!reason:scope==="연결 완료"?!reason:
+  scope==="수주 미연결"||scope==="인벤토리 미연결"?reason===scope||reason==="모두 미연결":true;
 }
 export type Line={item:Item;value:number|null};
 export type SaleGroup={p:Project;lines:Line[];value:number|null;label:string;latest:string};
@@ -32,14 +34,14 @@ export function analyze(projects:Project[],names:Map<string,string>,partner:stri
    const lines:Line[]=[];
    let possible=false;
    for(const item of p.sales){
-     if(item.stage!=="결재완료"||(year&&year!=="전체"&&item.year!==year)||!matches(scope,missing(p,item)))continue;
+     if(!isApprovedSale(item)||(year&&year!=="전체"&&item.year!==year)||!matches(scope,missing(p,item)))continue;
      if(mode==="유지보수"&&!hasBreakdown(item)){
        unknown++;
        if(/유지\s*(보수|관리)|(?:^|[^A-Z])M[ ./_-]?A(?:[^A-Z]|$)|maintenance/i.test(p.name))possible=true;
        continue;
      }
-     const value=(mode==="솔루션"?item.product:mode==="유지보수"?item.maintenance:item.amount)??null;
-     if(mode!=="전체 매출"&&!value)continue;
+     const value=saleValue(item,mode);
+     if(!isCountableSaleValue(value,mode))continue;
      lines.push({item,value});
    }
    if(possible&&!lines.length)candidates.push(p);
@@ -58,4 +60,3 @@ export function aggregate(groups:SaleGroup[],key:(g:SaleGroup)=>string){
  }
  return [...grouped].map(([id,lines])=>({id,count:lines.length,value:sumNullable(lines.map(x=>x.value))})).sort((a,b)=>(b.value??-Infinity)-(a.value??-Infinity));
 }
-

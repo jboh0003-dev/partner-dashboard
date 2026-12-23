@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -39,7 +41,7 @@ export async function GET(
     return NextResponse.json({ ok: true, existing });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "조회 실패" },
+      { ok: false, message: publicErrorMessage(error, "조회 실패") },
       { status: 400 }
     );
   }
@@ -49,6 +51,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const auth = await requireUser();
     if (!auth.ok) return unauthorizedJson(auth.message);
@@ -110,7 +114,7 @@ export async function POST(
     });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "문서 업로드 실패" },
+      { ok: false, message: publicErrorMessage(error, "문서 업로드 실패") },
       { status: 400 }
     );
   }

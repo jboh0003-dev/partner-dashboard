@@ -1,9 +1,13 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { POLICY_ALLOWED_EXTENSIONS } from "@/lib/policy/constants";
 import { getPolicyFileType, parsePptxBuffer } from "@/lib/policy/parse-pptx";
 import { validatePolicyParse } from "@/lib/policy/validate-parse";
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const formData = await request.formData();
     const file = formData.get("file");
@@ -57,7 +61,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "분석 실패" },
+      { ok: false, message: publicErrorMessage(error, "분석 실패") },
       { status: 400 }
     );
   }

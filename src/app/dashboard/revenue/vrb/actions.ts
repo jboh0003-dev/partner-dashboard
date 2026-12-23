@@ -4,7 +4,7 @@ import {requireAdmin} from "@/lib/auth/require-admin";
 import {createAdminClient} from "@/lib/supabase/admin";
 import {revalidatePath} from "next/cache";
 import {collect,detail,encrypt,decrypt,valid,Issue,type Config} from "./gateway";
-import {candidateKey,readLinks,vrbCandidates,type CxmsGroup} from "./candidates";
+import {candidateKey,groupCxmsForVrb,readLinks,vrbCandidates} from "./candidates";
 import {currentReport,partnerDirectory} from "@/lib/cxms/storage";
 import {koreaDay} from "@/components/dashboard/revenue-series";
 
@@ -75,15 +75,9 @@ export async function decideVrb(vrbNo:string,cxmsCode:string,approve:boolean){
  if(error||!data)return "VRB 저장소를 열 수 없습니다.";
  const links=readLinks(data.records);
  const [snapshot,directory]=await Promise.all([currentReport(auth.userId,true),partnerDirectory()]);
- const names=new Map(directory.map(d=>[d.id,d.name])),today=koreaDay(new Date()),groups=new Map<string,CxmsGroup>();
- for(const r of snapshot?.report.rows||[]){
-  if(!r.code||r.type==="수주"||r.type==="매출"&&(!r.date||r.date>today||r.stage!=="결재완료"))continue;
-  const g=groups.get(r.code)??{code:r.code,name:r.name,client:r.client,names:[],expected:null,sales:null};
-  if(!g.name)g.name=r.name;if(!g.client)g.client=r.client;
-  const n=names.get(r.id);if(n&&!g.names.includes(n))g.names.push(n);
-  groups.set(r.code,g);
- }
- const candidate=vrbCandidates(data.records.rows||[],[...groups.values()],links)
+ const names=new Map(directory.map(d=>[d.id,d.name])),today=koreaDay(new Date());
+ const groups=groupCxmsForVrb(snapshot?.report.rows||[],names,today);
+ const candidate=vrbCandidates(data.records.rows||[],groups,links)
    .find(c=>c.vrbNo===vrbNo&&c.cxmsCode===cxmsCode);
  if(!candidate)return "후보 조건이 바뀌었습니다. 새로고침 후 다시 확인하세요.";
  if(approve)links.approved[vrbNo]=cxmsCode;

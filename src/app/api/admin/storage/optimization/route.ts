@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -68,7 +69,7 @@ export async function GET() {
       headers: { "Cache-Control": "private, no-store" }
     });
   } catch (error) {
-    return NextResponse.json({ ok: false, message: error instanceof Error ? error.message : "진단 조회 실패" }, { status: 500 });
+    return NextResponse.json({ ok: false, message: publicErrorMessage(error, "진단 조회 실패") }, { status: 500 });
   }
 }
 
@@ -103,6 +104,6 @@ export async function POST(request: Request) {
     if (signedError || !data) throw new Error(signedError ?? "업로드 URL 생성 실패");
     return NextResponse.json({ ok: true, path: data.path, token: data.token, upload_url: data.upload_url, storage: data.storage });
   } catch (error) {
-    return NextResponse.json({ ok: false, message: error instanceof Error ? error.message : "압축본 업로드 준비 실패" }, { status: 400 });
+    return NextResponse.json({ ok: false, message: publicErrorMessage(error, "압축본 업로드 준비 실패") }, { status: 400 });
   }
 }

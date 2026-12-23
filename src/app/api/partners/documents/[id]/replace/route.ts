@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
@@ -118,7 +119,7 @@ export async function POST(
     });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "문서 교체 실패" },
+      { ok: false, message: publicErrorMessage(error, "문서 교체 실패") },
       { status: 400 }
     );
   }

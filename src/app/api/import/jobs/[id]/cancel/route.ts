@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { cancelImportJob } from "@/lib/imports/import-jobs";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -5,6 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 type Params = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, { params }: Params) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const { id } = await params;
     const body = (await request.json().catch(() => ({}))) as { reason?: string };
@@ -24,7 +28,7 @@ export async function POST(request: Request, { params }: Params) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "작업 취소 실패"
+        message: publicErrorMessage(error, "작업 취소 실패")
       },
       { status: 400 }
     );

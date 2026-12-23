@@ -6,6 +6,7 @@ import { getDisplayPartnerGradeLabel } from "@/lib/partners/grade";
 import { filterSamplePartners } from "@/lib/partners/sample-filter";
 import type { Partner, PartnerContact } from "@/types/partner";
 import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
+import { SENTINEL_VALUES } from "@/lib/partners/sentinel";
 
 export const CONTRACT_STATUS_HEADERS = [
   "No",
@@ -72,8 +73,6 @@ function clean(value: unknown): string {
     .trim();
 }
 
-const SENTINEL_VALUES = new Set(["-", "—", "(명)", "(억)", "명", "억", "미입력"]);
-
 function first(...values: unknown[]): string {
   for (const value of values) {
     const text = clean(value);
@@ -110,20 +109,28 @@ function formatYyMmDd(value: unknown): string {
   return `${match[1].slice(2)}${match[2]}${match[3]}`;
 }
 
-function revenueToEok(value: unknown): string {
+/**
+ * "2023년 매출(억)" 칸 변환. 단위가 적힌 값만 환산하고, 단위 없는 숫자는
+ * 크기 추정 없이 억 단위 원문으로 본다(백만원 값을 억으로 오판하던 문제 방지).
+ * 부호·소수는 보존한다. 센티넬("(억)", "-")은 빈값.
+ */
+export function revenueToEok(value: unknown): string {
   const raw = clean(value);
-  if (!raw || raw === "-") return raw;
-  const eok = raw.match(/([\d,.]+)\s*억/);
-  if (eok) {
-    const parsed = Number(eok[1].replace(/,/g, ""));
-    return Number.isFinite(parsed) ? String(Math.floor(parsed)) : raw;
-  }
-  const numberText = raw.match(/[\d,.]+/)?.[0];
-  if (!numberText) return raw;
-  const parsed = Number(numberText.replace(/,/g, ""));
+  if (!raw || SENTINEL_VALUES.has(raw)) return "";
+  const match = raw.match(/([+-]?[\d,]+(?:\.\d+)?)\s*(억원|억|백만원|백만|천만원|천만|만원|만|원)?/);
+  if (!match) return raw;
+  const parsed = Number(match[1].replace(/,/g, ""));
   if (!Number.isFinite(parsed)) return raw;
-  if (parsed >= 1000) return String(Math.floor(parsed / 100));
-  return String(Math.floor(parsed));
+  const unit = match[2] ?? "";
+  const divisor =
+    unit.startsWith("억") ? 1
+    : unit.startsWith("백만") ? 100
+    : unit.startsWith("천만") ? 10
+    : unit.startsWith("만") ? 10000
+    : unit === "원" ? 100000000
+    : 1;
+  const eok = parsed / divisor;
+  return String(Math.round(eok * 100) / 100);
 }
 
 function asRecord(value: unknown): AnyRow {
@@ -456,7 +463,8 @@ export async function fetchContractStatusExportRows(
       formatPhone(contact.phone),
       contact.email,
       "",
-      revenueToEok(first(p.revenue_2023, application?.revenue, appCompany.revenue)),
+      // 헤더가 "2023년 매출"이라 최근 신청서 매출(application.revenue)은 연도가 달라 넣지 않는다.
+      revenueToEok(first(p.revenue_2023)),
       countValue(p.employee_count, application?.total_employees, appCompany.total_employees),
       first(p.credit_rating, application?.credit_grade, appCompany.credit_grade),
       "",

@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { legacyUploadStatusFromFileStatus } from "@/lib/events/event-document-types";
@@ -12,6 +14,8 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const { id } = await context.params;
     const body = (await request.json()) as PatchBody;
@@ -50,13 +54,13 @@ export async function PATCH(
       .eq("id", id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: publicErrorMessage(error, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.") }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true, id, fileStatus: nextStatus });
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "문서 수정에 실패했습니다." },
+      { error: publicErrorMessage(error, "문서 수정에 실패했습니다.") },
       { status: 500 }
     );
   }

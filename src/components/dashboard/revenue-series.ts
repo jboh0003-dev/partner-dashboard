@@ -1,4 +1,5 @@
 import type {Item,Partner} from "@/lib/cxms/model";
+import {isApprovedSale,isCountableSaleValue,isFutureSale,saleDateKey,saleValue} from "@/lib/cxms/sales-policy";
 
 export const categories=["전체 매출","솔루션","유지보수"] as const;
 export type Category=typeof categories[number];
@@ -17,21 +18,19 @@ export function prepareOverview(rows:Item[],directory:Partner[],time:string,now=
   const day=koreaDay(now), year=Number(day.slice(0,4));
   const collected=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(time));
   const ids=new Set<string>();
-  const sales=rows.filter(s=>s.type==="매출"&&s.stage==="결재완료"&&
-    s.date.startsWith(year+"-")&&/^20\d{2}-(0[1-9]|1[0-2])-/.test(s.date));
+  const sales=rows.filter(s=>isApprovedSale(s)&&saleDateKey(s)?.startsWith(year+"-"));
   function group(category:Category):Series{
     const buckets=new Map<string,Bucket>();
     let absent=0;
     const available=category!=="유지보수"||sales.some(s=>s.year===String(year)&&Object.hasOwn(s,"maintenance"));
     for(const s of sales){
       const month=Number(s.date.slice(5,7));
-      const amt=category==="전체 매출"?s.amount:category==="솔루션"?s.product:s.maintenance;
-      if(amt==null){
-        if(month&&(category==="전체 매출"||category==="유지보수"&&!Object.hasOwn(s,"maintenance")))absent++;
+      const amt=saleValue(s,category);
+      if(!isCountableSaleValue(amt,category)){
+        if(amt==null&&month&&(category==="전체 매출"||category==="유지보수"&&!Object.hasOwn(s,"maintenance")))absent++;
         continue;
       }
-      if(category!=="전체 매출"&&amt===0)continue;
-      const future=s.date.slice(0,10)>day;
+      const future=isFutureSale(s,day);
       const key=JSON.stringify([month,s.id,future]);
       const b=buckets.get(key)??{month,id:s.id,amount:0,count:0,future};
       b.amount+=amt;b.count++;

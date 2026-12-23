@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser, unauthorizedJson } from "@/lib/auth/require-user";
@@ -24,6 +26,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const auth = await requireUser();
     if (!auth.ok) return unauthorizedJson(auth.message);
@@ -63,7 +67,7 @@ export async function POST(
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "문서 업로드 준비 실패"
+        message: publicErrorMessage(error, "문서 업로드 준비 실패")
       },
       { status: 400 }
     );

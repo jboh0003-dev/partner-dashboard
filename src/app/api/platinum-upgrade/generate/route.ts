@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser, unauthorizedJson } from "@/lib/auth/require-user";
@@ -13,6 +15,8 @@ const BodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const auth = await requireUser();
     if (!auth.ok) return unauthorizedJson(auth.message);
@@ -42,7 +46,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    const message = error instanceof Error ? error.message : "플래티넘 승급 처리 실패";
+    const message = publicErrorMessage(error, "플래티넘 승급 처리 실패");
     return NextResponse.json({ ok: false, message }, { status: 500 });
   }
 }

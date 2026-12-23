@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -14,6 +16,8 @@ const BodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const body = BodySchema.parse(await request.json());
 
@@ -37,7 +41,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "중복 처리 실패"
+        message: publicErrorMessage(error, "중복 처리 실패")
       },
       { status: 400 }
     );

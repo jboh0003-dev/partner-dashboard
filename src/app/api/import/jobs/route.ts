@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import {
   cancelStaleImportJobs,
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "import job 조회 실패"
+        message: publicErrorMessage(error, "import job 조회 실패")
       },
       { status: 400 }
     );

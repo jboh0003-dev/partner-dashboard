@@ -1,3 +1,4 @@
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -42,6 +43,8 @@ type RowResult = {
 };
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const auth = await requireUser();
     if (!auth.ok) return unauthorizedJson(auth.message);
@@ -125,7 +128,7 @@ export async function POST(request: Request) {
           company_name: row.company_name,
           status: "error",
           partner_id: null,
-          message: err instanceof Error ? err.message : "알 수 없는 오류"
+          message: "이 행을 저장하지 못했습니다. 입력값을 확인해 주세요."
         });
       }
     }
@@ -148,7 +151,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "알 수 없는 오류"
+        message: "업로드에 실패했습니다. 파일 내용을 확인해 다시 시도해 주세요."
       },
       { status: 400 }
     );
@@ -206,6 +209,13 @@ async function replaceMonthlyTrainings(
   partnerId: string,
   monthly: ImportRow["monthly"]
 ) {
+  // 교체 전 스냅샷: 새 행 삽입이 실패하면 기존 월별 데이터를 복원한다.
+  const { data: existingMonthly, error: loadError } = await supabase
+    .from("partner_training_monthly")
+    .select("partner_id, training_year, training_month, training_label, attended, raw_value")
+    .eq("partner_id", partnerId);
+  if (loadError) throw new Error(loadError.message);
+
   const { error: deleteError } = await supabase
     .from("partner_training_monthly")
     .delete()
@@ -226,5 +236,10 @@ async function replaceMonthlyTrainings(
   const { error: insertError } = await supabase
     .from("partner_training_monthly")
     .insert(insertRows);
-  if (insertError) throw new Error(insertError.message);
+  if (insertError) {
+    if (existingMonthly?.length) {
+      await supabase.from("partner_training_monthly").insert(existingMonthly);
+    }
+    throw new Error(insertError.message);
+  }
 }

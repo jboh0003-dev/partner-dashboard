@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { forbiddenJson, requireAdmin } from "@/lib/auth/require-admin";
 import { unauthorizedJson } from "@/lib/auth/require-user";
@@ -44,7 +45,7 @@ export async function GET(_request: Request, context: Ctx) {
     });
   } catch (e) {
     return NextResponse.json(
-      { ok: false, message: e instanceof Error ? e.message : "Excel 생성 실패" },
+      { ok: false, message: publicErrorMessage(e, "Excel 생성 실패") },
       { status: 500 }
     );
   }

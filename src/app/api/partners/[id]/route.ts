@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -11,6 +12,9 @@ import {
 import { softDeletePartners, type PartnerDeleteMode } from "@/lib/partners/mutations";
 import { normalizeOptionalText, validateContractDate } from "@/lib/partners/validators";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { normalizeBusinessNumber, normalizeCompanyName } from "@/lib/partner-match";
+import { nullIfSentinel } from "@/lib/partners/sentinel";
+import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
 
 const PartnerPatchSchema = z.object({
   company_name: z.string().trim().min(1, "회사명은 필수입니다."),
@@ -118,6 +122,42 @@ export async function PATCH(
       city: body.city ?? existing.city
     });
 
+    // 중복 방지: 다른 활성 파트너와 회사명·사업자번호가 겹치면 차단.
+    const businessNumber = normalizeBusinessNumber(body.business_number);
+    if (businessNumber && businessNumber.length !== 10) {
+      return NextResponse.json(
+        { ok: false, message: "사업자번호는 숫자 10자리로 입력해 주세요." },
+        { status: 400 }
+      );
+    }
+    const others = await fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase.from("partners").select("id, company_name, business_number")
+        .is("deleted_at", null).neq("id", id)
+        .order("id", { ascending: true }).range(from, to) as PromiseLike<{
+          data: Record<string, unknown>[] | null;
+          error: { message: string } | null;
+        }>
+    ).catch(() => null);
+    if (!others) {
+      return NextResponse.json(
+        { ok: false, message: "기존 파트너를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요." },
+        { status: 500 }
+      );
+    }
+    const nameKey = normalizeCompanyName(body.company_name);
+    const duplicate = others.find(
+      (row) =>
+        (nameKey && normalizeCompanyName(String(row.company_name ?? "")) === nameKey) ||
+        (businessNumber &&
+          normalizeBusinessNumber(row.business_number as string | null) === businessNumber)
+    );
+    if (duplicate) {
+      return NextResponse.json(
+        { ok: false, message: `이미 등록된 파트너와 겹칩니다: ${String(duplicate.company_name ?? "")}` },
+        { status: 409 }
+      );
+    }
+
     const payload = {
       company_name: body.company_name.trim(),
       external_no: normalizeOptionalText(body.external_no),
@@ -130,14 +170,14 @@ export async function PATCH(
       region: normalizeOptionalText(location.region),
       city: normalizeOptionalText(location.city),
       sales_owner: normalizeOptionalText(body.sales_owner),
-      business_number: normalizeOptionalText(body.business_number),
+      business_number: normalizeBusinessNumber(body.business_number),
       founded_date: normalizeOptionalText(body.founded_date),
-      credit_rating: normalizeOptionalText(body.credit_rating),
-      revenue_2023: normalizeOptionalText(body.revenue_2023),
-      employee_count: normalizeOptionalText(body.employee_count),
-      engineer_count: normalizeOptionalText(body.engineer_count),
-      dedicated_sales_count: normalizeOptionalText(body.dedicated_sales_count),
-      dedicated_engineer_count: normalizeOptionalText(body.dedicated_engineer_count),
+      credit_rating: nullIfSentinel(body.credit_rating),
+      revenue_2023: nullIfSentinel(body.revenue_2023),
+      employee_count: nullIfSentinel(body.employee_count),
+      engineer_count: nullIfSentinel(body.engineer_count),
+      dedicated_sales_count: nullIfSentinel(body.dedicated_sales_count),
+      dedicated_engineer_count: nullIfSentinel(body.dedicated_engineer_count),
       website: normalizeOptionalText(body.website),
       address: normalizedAddress,
       main_phone: normalizeOptionalText(body.main_phone),
@@ -178,7 +218,7 @@ export async function PATCH(
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "파트너 수정 실패"
+        message: publicErrorMessage(error, "파트너 수정 실패")
       },
       { status: 400 }
     );
@@ -228,7 +268,7 @@ export async function DELETE(
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "파트너 삭제 실패"
+        message: publicErrorMessage(error, "파트너 삭제 실패")
       },
       { status: 400 }
     );

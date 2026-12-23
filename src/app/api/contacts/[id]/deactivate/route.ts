@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { deactivatePartnerContact } from "@/lib/contacts/mutations";
@@ -28,7 +29,7 @@ export async function POST(
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "비활성화 실패"
+        message: publicErrorMessage(error, "비활성화 실패")
       },
       { status: 400 }
     );

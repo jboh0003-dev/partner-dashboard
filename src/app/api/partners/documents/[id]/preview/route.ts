@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { isPreviewableDocument } from "@/lib/documents/display";
 import {
@@ -47,7 +48,7 @@ export async function GET(
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "미리보기 실패"
+        message: publicErrorMessage(error, "미리보기 실패")
       },
       { status: 400 }
     );

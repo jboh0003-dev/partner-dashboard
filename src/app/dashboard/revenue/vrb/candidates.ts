@@ -1,4 +1,5 @@
-import {norm} from "@/lib/cxms/model";
+import {norm,type Item} from "@/lib/cxms/model";
+import {isApprovedSale,saleWithinCutoff} from "@/lib/cxms/sales-policy";
 import type {Row} from "./gateway";
 export type CxmsGroup={code:string;name:string;client:string;names:string[];expected:number|null;sales:number|null};
 export type VrbLinks={approved:Record<string,string>;rejected:string[]};
@@ -38,4 +39,20 @@ export function vrbCandidates(rows:Row[],groups:CxmsGroup[],links:VrbLinks):Cand
 export function readLinks(records:any):VrbLinks{
  const raw=records?.links;
  return {approved:raw?.approved&&typeof raw.approved==="object"?raw.approved:{},rejected:Array.isArray(raw?.rejected)?raw.rejected.filter((v:unknown)=>typeof v==="string"):[]};
+}
+
+// VRB 대조용 CXMS 재집계. 매출은 공용 정책(결재완료·기준일 이내·금액 있는 건)만 합산한다.
+export function groupCxmsForVrb(rows:Item[],names:Map<string,string>,today:string):CxmsGroup[]{
+ const groups=new Map<string,CxmsGroup>();
+ for(const r of rows){
+  if(!r.code||r.type==="수주")continue;
+  if(r.type==="매출"&&(!isApprovedSale(r)||!saleWithinCutoff(r,today)))continue;
+  const g=groups.get(r.code)??{code:r.code,name:r.name,client:r.client,names:[] as string[],expected:null,sales:null};
+  if(!g.name)g.name=r.name; if(!g.client)g.client=r.client;
+  const n=names.get(r.id); if(n&&!g.names.includes(n))g.names.push(n);
+  if(r.type==="영업기회")g.expected=r.amount;
+  if(r.type==="매출"&&r.amount!=null)g.sales=(g.sales??0)+r.amount;
+  groups.set(r.code,g);
+ }
+ return [...groups.values()];
 }

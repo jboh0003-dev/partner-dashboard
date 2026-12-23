@@ -1,11 +1,12 @@
 import {norm,type Item} from "./model";
 import {sumAmounts} from "./amounts";
+import {isApprovedSale} from "./sales-policy";
 
 export const groups=["전체","솔루션","유지보수","혼합","기타·미분류"] as const;
 export type Group=typeof groups[number];
 export type Project={
   key:string; id:string; code:string; name:string; client:string;
-  vrb?:string; noOrder?:boolean; inventory?:Item; orders:Item[]; sales:Item[]; category:Group; reason:string;
+  inventory?:Item; orders:Item[]; sales:Item[]; category:Group; reason:string;
 };
 export const hasBreakdown=(i:Item)=>Object.prototype.hasOwnProperty.call(i,"maintenance");
 const nonzero=(n:number|null|undefined)=>n!=null && n!==0;
@@ -40,7 +41,7 @@ export function buildProjects(rows:Item[]){
   const inventory=new Map<string,Project>(),projects=new Map<string,Project>(),orders=new Map<string,Project>();
   function add(row:Item){
     const key=JSON.stringify([row.id,row.code]);
-    const project:Project={key,vrb:row.vrb,id:row.id,code:row.code,name:row.name,client:row.client,
+    const project:Project={key,id:row.id,code:row.code,name:row.name,client:row.client,
       orders:[],sales:[],category:"기타·미분류",reason:""};
     projects.set(key,project);
     return project;
@@ -53,13 +54,13 @@ export function buildProjects(rows:Item[]){
     const p=inventory.get(r.code)??projects.get(JSON.stringify([r.id,r.code]))??add(r);
     p.orders.push({...r,id:p.id});orders.set(orderKey(r),p);
   }
-  for(const r of rows)if(r.type==="매출"&&r.stage==="결재완료"){
+  for(const r of rows)if(isApprovedSale(r)){
     const match=r.order?orders.get(orderKey(r)):undefined;
     const p=match?.id===r.id?match:projects.get(JSON.stringify([r.id,r.code]))??add(r);
     p.sales.push(r);
   }
   const output=Array.from(projects.values());
-  for(const p of output){p.noOrder=!!p.inventory&&!p.orders.length;classify(p)}
+  for(const p of output)classify(p);
   return output;
 }
 

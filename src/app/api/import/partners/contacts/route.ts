@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
           {
             ok: false,
             code: "IMPORT_DUPLICATE",
-            message: error.message,
+            message: publicErrorMessage(error, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."),
             import_job: error.existingJob,
             stale_cancelled: staleCancelled
           },
@@ -256,7 +257,7 @@ export async function POST(request: Request) {
     if (importJobId) {
       await completeImportJob(supabase, importJobId, {
         status: "failed",
-        errorMessage: error instanceof Error ? error.message : "알 수 없는 오류"
+        errorMessage: publicErrorMessage(error, "알 수 없는 오류")
       }).catch(() => undefined);
     }
 
@@ -275,7 +276,7 @@ export async function POST(request: Request) {
           storage_file_deleted: storageDeleted,
           storage_path: parsedStoragePath,
           status: "failed",
-          error_message: error instanceof Error ? error.message : "알 수 없는 오류",
+          error_message: publicErrorMessage(error, "알 수 없는 오류"),
           import_job_id: importJobId
         });
       }
@@ -286,7 +287,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "담당자 업로드 저장에 실패했습니다.",
+        message: publicErrorMessage(error, "담당자 업로드 저장에 실패했습니다."),
         import_job_id: importJobId
       },
       { status: 400 }

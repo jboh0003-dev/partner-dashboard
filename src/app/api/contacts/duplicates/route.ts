@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -18,7 +20,7 @@ export async function GET() {
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "중복 후보 조회 실패" },
+      { ok: false, message: publicErrorMessage(error, "중복 후보 조회 실패") },
       { status: 400 }
     );
   }
@@ -29,6 +31,8 @@ const BulkAutoMergeSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const body = BulkAutoMergeSchema.parse(await request.json().catch(() => ({})));
     const supabase = createAdminClient();
@@ -64,7 +68,7 @@ export async function POST(request: Request) {
       } catch (mergeError) {
         errors.push(
           `${group.company_name} ${group.name}: ${
-            mergeError instanceof Error ? mergeError.message : "병합 실패"
+            publicErrorMessage(mergeError, "병합 실패")
           }`
         );
       }
@@ -80,7 +84,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "일괄 병합 실패" },
+      { ok: false, message: publicErrorMessage(error, "일괄 병합 실패") },
       { status: 400 }
     );
   }
@@ -99,6 +103,8 @@ const DuplicateActionSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function PATCH(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const body = DuplicateActionSchema.parse(await request.json());
     const supabase = createAdminClient();
@@ -138,7 +144,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "처리 실패" },
+      { ok: false, message: publicErrorMessage(error, "처리 실패") },
       { status: 400 }
     );
   }

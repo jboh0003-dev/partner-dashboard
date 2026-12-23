@@ -67,6 +67,26 @@ export async function createPartnerContact(
     source_file: "dashboard-manual"
   };
 
+  // 수동 등록 중복 방지: 같은 파트너에 같은 이름 + 같은 이메일/전화가 있으면 차단.
+  const { data: siblings, error: siblingError } = await supabase
+    .from("partner_contacts")
+    .select("id, name, email, phone")
+    .eq("partner_id", partnerId)
+    .is("deleted_at", null);
+  if (siblingError) {
+    return { ok: false as const, message: "기존 담당자를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요." };
+  }
+  const digits = (v: string | null | undefined) => String(v ?? "").replace(/\D/g, "");
+  const duplicate = (siblings ?? []).find((row) => {
+    if (String(row.name ?? "").trim() !== payload.name) return false;
+    const emailMatch = !!payload.email && normalizeContactEmail(row.email as string | null) === normalizeContactEmail(payload.email);
+    const phoneMatch = !!digits(payload.phone) && digits(row.phone as string | null) === digits(payload.phone);
+    return emailMatch || phoneMatch || (!payload.email && !digits(payload.phone));
+  });
+  if (duplicate) {
+    return { ok: false as const, message: `이미 등록된 담당자입니다: ${payload.name}. 기존 담당자를 수정해 주세요.` };
+  }
+
   const { data: inserted, error } = await supabase
     .from("partner_contacts")
     .insert(payload)
@@ -74,7 +94,7 @@ export async function createPartnerContact(
     .single();
 
   if (error || !inserted) {
-    return { ok: false as const, message: error?.message ?? "담당자 추가 실패" };
+    return { ok: false as const, message: "담당자를 추가하지 못했습니다. 입력값을 확인해 주세요." };
   }
 
   await writePartnerChangeLogs(supabase, partnerId, userId ?? null, [

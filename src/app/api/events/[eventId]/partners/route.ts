@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import {
   createEventPartnerLink,
@@ -23,6 +25,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ eventId: string }> }
 ) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const { eventId } = await context.params;
     const body = (await request.json()) as {
@@ -52,7 +56,7 @@ export async function POST(
     return NextResponse.json({ ok: true, link: created ?? link });
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "연결 저장에 실패했습니다." },
+      { error: publicErrorMessage(error, "연결 저장에 실패했습니다.") },
       { status: 500 }
     );
   }
@@ -62,6 +66,8 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ eventId: string }> }
 ) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   const { eventId } = await context.params;
   const linkId = new URL(request.url).searchParams.get("linkId");
 

@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
@@ -162,6 +163,6 @@ export async function POST(request: Request) {
         console.error("[storage-optimize] staging cleanup failed", cleanupError);
       }
     }
-    return NextResponse.json({ ok: false, message: error instanceof Error ? error.message : "교체 검증 실패" }, { status: 400 });
+    return NextResponse.json({ ok: false, message: publicErrorMessage(error, "교체 검증 실패") }, { status: 400 });
   }
 }

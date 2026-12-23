@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
@@ -31,7 +32,7 @@ export async function GET(
     .order("document_type");
 
   if (error) {
-    return NextResponse.json({ ok: false, message: error.message }, { status: 400 });
+    return NextResponse.json({ ok: false, message: publicErrorMessage(error, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.") }, { status: 400 });
   }
 
   return NextResponse.json({
@@ -75,7 +76,7 @@ export async function POST(
     .eq("sha256", body.sha256);
 
   if (error) {
-    return NextResponse.json({ ok: false, message: error.message }, { status: 400 });
+    return NextResponse.json({ ok: false, message: publicErrorMessage(error, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.") }, { status: 400 });
   }
 
   return NextResponse.json({ ok: true });

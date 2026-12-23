@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -20,6 +22,8 @@ const ContactCreateSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const auth = await requireUser();
     if (!auth.ok) return unauthorizedJson(auth.message);
@@ -56,7 +60,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "담당자 추가 실패"
+        message: publicErrorMessage(error, "담당자 추가 실패")
       },
       { status: 400 }
     );

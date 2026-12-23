@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -22,6 +24,8 @@ const MatchPayloadSchema = z.object({
  * 저장 전 미리보기용 — DB 에 이미 있는 회사명을 조회해 신규/업데이트 건수를 추정한다.
  */
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const json = await request.json();
     const parsed = MatchPayloadSchema.parse(json);
@@ -44,7 +48,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "매칭 조회 실패"
+        message: publicErrorMessage(error, "매칭 조회 실패")
       },
       { status: 400 }
     );

@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import {
   createEventDocumentSignedUrl,
@@ -50,7 +51,7 @@ export async function GET(
     return NextResponse.redirect(url);
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "다운로드 실패" },
+      { ok: false, message: publicErrorMessage(error, "다운로드 실패") },
       { status: 400 }
     );
   }

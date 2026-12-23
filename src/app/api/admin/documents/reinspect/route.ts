@@ -1,9 +1,13 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { buildDocumentReinspectUpdate } from "@/lib/documents/reinspect";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST() {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const supabase = createAdminClient();
 
@@ -100,7 +104,7 @@ export async function POST() {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "문서 매칭 재검사 실패"
+        message: publicErrorMessage(error, "문서 매칭 재검사 실패")
       },
       { status: 400 }
     );

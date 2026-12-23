@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,6 +30,8 @@ type RowResult = {
 };
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   const supabase = createAdminClient();
   let importJobId: string | null = null;
 
@@ -360,7 +364,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "저장에 실패했습니다."
+        message: publicErrorMessage(error, "저장에 실패했습니다.")
       },
       { status: 400 }
     );

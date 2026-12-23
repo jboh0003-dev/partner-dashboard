@@ -12,6 +12,11 @@ import { projectExport, cxmsFieldGroups, cxmsCollectorFieldsPython } from "../sr
 import { formatAmount, formatWon, sumNullable, sumAmounts } from "../src/lib/cxms/amounts";
 import { reconcile } from "../src/lib/cxms/decisions";
 import { prepareOverview, calculate } from "../src/components/dashboard/revenue-series";
+import { isCountableSaleValue, saleWithinCutoff } from "../src/lib/cxms/sales-policy";
+import { isExpectedWinStage, summarizeCxmsForAgent } from "../src/lib/cxms/agent-summary";
+import { revenueToEok } from "../src/lib/partners/contract-status-export";
+import { nullIfSentinel } from "../src/lib/partners/sentinel";
+import { publicErrorMessage } from "../src/lib/api-error";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -146,5 +151,37 @@ const overview = prepareOverview(report.rows, directory, report.time, new Date("
 const calc = calculate(overview.series["전체 매출"], overview.day, false);
 eq([calc.total, calc.future, calc.futureCount], [400, 200, 1], "future sale separated");
 eq(calculate(overview.series["전체 매출"], overview.day, true).total, 600, "future included on request");
+
+// sales policy: null excluded everywhere, zero excluded only for breakdown modes
+eq(isCountableSaleValue(null, "전체 매출"), false, "null sale not countable");
+eq(isCountableSaleValue(0, "전체 매출"), true, "zero total sale countable");
+eq(isCountableSaleValue(0, "솔루션"), false, "zero breakdown not countable");
+const saleRow = report.rows.find((r) => r.type === "매출")!;
+eq(saleWithinCutoff({ ...saleRow, date: "2026-12-31" }, "2026-06-30"), false, "future sale outside cutoff");
+eq(saleWithinCutoff({ ...saleRow, date: "" }, "2026-06-30"), false, "dateless sale outside cutoff");
+
+// agent summary reads CXMS snapshot with the same policy
+eq(isExpectedWinStage("50(F)"), true, "50F expected");
+eq(isExpectedWinStage("50(U)"), false, "50U not expected");
+eq(isExpectedWinStage("90"), true, "90 expected");
+eq(isExpectedWinStage("25"), false, "25 not expected");
+const agent = summarizeCxmsForAgent(report.rows, directory, "2026-06-30", report.time);
+eq(agent.salesByPartner.map((r) => [r.id, r.amount]), [["p1", 400]], "agent sales exclude future");
+
+// revenue unit conversion: explicit units only, sign/decimal preserved
+eq(revenueToEok("12.5억"), "12.5", "eok decimal kept");
+eq(revenueToEok("-3억"), "-3", "negative kept");
+eq(revenueToEok("1,500백만원"), "15", "baekman converted");
+eq(revenueToEok("5000만원"), "0.5", "manwon converted");
+eq(revenueToEok("1500"), "1500", "bare number not guessed");
+eq(revenueToEok("(억)"), "", "sentinel blank");
+eq(revenueToEok("-"), "", "dash blank");
+
+// sentinel + raw error masking
+eq(nullIfSentinel("(명)"), null, "count sentinel null");
+eq(nullIfSentinel("10명"), "10명", "real count kept");
+eq(publicErrorMessage(new Error('duplicate key value violates unique constraint "x"'), "실패했습니다."), "실패했습니다.", "db error masked");
+eq(publicErrorMessage(new Error("이미 등록된 파트너입니다."), "실패했습니다."), "이미 등록된 파트너입니다.", "korean guidance kept");
+eq(publicErrorMessage(new Error('[{"code":"invalid_type"}]'), "실패했습니다."), "실패했습니다.", "zod json masked");
 
 console.log("OK: CXMS tests passed");

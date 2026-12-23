@@ -5,6 +5,7 @@ import {
   normalizePartnerDisplayCompanyName
 } from "@/lib/partner-application/contract-dates";
 import { normalizeApplicationDate } from "@/lib/partner-application/normalize-application-date";
+import { nullIfSentinel } from "@/lib/partners/sentinel";
 
 export type ApplicationPerson = {
   section: "contract_contact" | "sales" | "engineer";
@@ -327,20 +328,26 @@ export function parsePartnerApplicationWorkbook(workbook: XLSX.WorkBook): Partne
     cellText(appSheet, "I7") ?? readByLabel(appSheet, ["홈페이지", "웹사이트"]);
   const founded = readApplicationDateByLabel(appSheet, ["설립일자", "설립일"], "D8");
   if (founded.warning) warnings.push(founded.warning);
-  const credit_rating =
-    cellText(appSheet, "I8") ?? readByLabel(appSheet, ["신용등급"]) ?? "-";
+  const credit_rating = nullIfSentinel(
+    cellText(appSheet, "I8") ?? readByLabel(appSheet, ["신용등급"])
+  );
   const address =
     cellText(appSheet, "D9") ?? readByLabel(appSheet, ["주소"]);
-  const revenue =
-    cellText(appSheet, "I9") ?? readByLabel(appSheet, ["매출액"]);
-  const employee_count =
-    cellText(appSheet, "D10") ?? readByLabel(appSheet, ["전체임직원", "임직원"]);
-  const dedicated_sales_count =
-    cellText(appSheet, "I10") ?? readByLabel(appSheet, ["전담영업", "영업인원"]);
-  const engineer_count =
-    cellText(appSheet, "D11") ?? readByLabel(appSheet, ["전체엔지니어", "엔지니어"]);
-  const dedicated_engineer_count =
-    cellText(appSheet, "I11") ?? readByLabel(appSheet, ["전담기술", "기술인원"]);
+  const revenue = nullIfSentinel(
+    cellText(appSheet, "I9") ?? readByLabel(appSheet, ["매출액"])
+  );
+  const employee_count = nullIfSentinel(
+    cellText(appSheet, "D10") ?? readByLabel(appSheet, ["전체임직원", "임직원"])
+  );
+  const dedicated_sales_count = nullIfSentinel(
+    cellText(appSheet, "I10") ?? readByLabel(appSheet, ["전담영업", "영업인원"])
+  );
+  const engineer_count = nullIfSentinel(
+    cellText(appSheet, "D11") ?? readByLabel(appSheet, ["전체엔지니어", "엔지니어"])
+  );
+  const dedicated_engineer_count = nullIfSentinel(
+    cellText(appSheet, "I11") ?? readByLabel(appSheet, ["전담기술", "기술인원"])
+  );
   const applicationDate = readApplicationDateByLabel(appSheet, ["신청일"], "D20");
   const applicant_name = normalizePersonDisplayName(readByLabel(appSheet, ["신청자"]));
 

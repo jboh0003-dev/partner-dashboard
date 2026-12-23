@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -20,6 +22,8 @@ type CommitPayload = {
 };
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const formData = await request.formData();
     const payloadRaw = formData.get("payload");
@@ -164,7 +168,7 @@ export async function POST(request: Request) {
           failedUploads += 1;
           failures.push({
             filename: row.originalFilename,
-            message: uploadError.message
+            message: publicErrorMessage(uploadError, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.")
           });
           continue;
         }
@@ -213,7 +217,7 @@ export async function POST(request: Request) {
           failedUploads += 1;
           failures.push({
             filename: row.originalFilename,
-            message: docError.message
+            message: publicErrorMessage(docError, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.")
           });
           continue;
         }
@@ -245,7 +249,7 @@ export async function POST(request: Request) {
         failedUploads += 1;
         failures.push({
           filename: row.originalFilename,
-          message: rowError instanceof Error ? rowError.message : "저장 중 오류"
+          message: publicErrorMessage(rowError, "저장 중 오류")
         });
       }
     }
@@ -263,7 +267,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "행사 자료 등록에 실패했습니다." },
+      { error: publicErrorMessage(error, "행사 자료 등록에 실패했습니다.") },
       { status: 500 }
     );
   }

@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import {
   buildDocumentResponseHeaders,
@@ -49,7 +50,7 @@ export async function GET(
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "다운로드 실패"
+        message: publicErrorMessage(error, "다운로드 실패")
       },
       { status: 400 }
     );

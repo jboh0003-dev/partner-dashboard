@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-admin";
@@ -78,7 +79,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "중복 정리 미리보기 실패"
+        message: publicErrorMessage(error, "중복 정리 미리보기 실패")
       },
       { status: 400 }
     );
@@ -151,7 +152,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "중복 정리 실행 실패"
+        message: publicErrorMessage(error, "중복 정리 실행 실패")
       },
       { status: 400 }
     );

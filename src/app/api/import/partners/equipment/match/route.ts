@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -35,6 +37,8 @@ const EquipmentRowSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const json = await request.json();
     const rows = z.array(EquipmentRowSchema).parse(json.rows);
@@ -66,7 +70,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "장비 미리보기 실패"
+        message: publicErrorMessage(error, "장비 미리보기 실패")
       },
       { status: 400 }
     );

@@ -21,6 +21,7 @@ import {
   normalizeApplicationDate
 } from "@/lib/partner-application/normalize-application-date";
 import { inferPartnerAddressLocation } from "@/lib/partners/address-location";
+import { nullIfSentinel } from "@/lib/partners/sentinel";
 
 export type { ApplicationPerson };
 
@@ -448,20 +449,20 @@ export async function registerPartnerApplication(
     const companyPayload: Record<string, unknown> = {
       company_name: normalizePartnerDisplayCompanyName(input.company.company_name_db),
       contract_display_name: input.company.company_name_contract.trim() || null,
-      business_number: formatBusinessNumberDisplay(input.company.business_number) || null,
+      business_number: normalizeBusinessNumber(input.company.business_number),
       ceo_name: normalizeKoreanPersonName(input.company.ceo_name),
       website: input.company.website?.trim() || null,
       founded_date: foundedNormalized.iso,
-      credit_rating: input.company.credit_rating?.trim() || "-",
+      credit_rating: nullIfSentinel(input.company.credit_rating),
       address: input.company.address?.trim() || null,
       region_group: addressLocation.regionGroup || null,
       region: addressLocation.region || null,
       city: addressLocation.city || null,
-      revenue_2023: input.company.revenue?.trim() || null,
-      employee_count: input.company.employee_count?.trim() || null,
-      engineer_count: input.company.engineer_count?.trim() || null,
-      dedicated_sales_count: input.company.dedicated_sales_count?.trim() || null,
-      dedicated_engineer_count: input.company.dedicated_engineer_count?.trim() || null,
+      revenue_2023: nullIfSentinel(input.company.revenue),
+      employee_count: nullIfSentinel(input.company.employee_count),
+      engineer_count: nullIfSentinel(input.company.engineer_count),
+      dedicated_sales_count: nullIfSentinel(input.company.dedicated_sales_count),
+      dedicated_engineer_count: nullIfSentinel(input.company.dedicated_engineer_count),
       grade: input.grade,
       grade_original: input.grade,
       contract_start_date: input.contractStartDate,

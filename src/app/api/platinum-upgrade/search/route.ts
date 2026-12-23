@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { requireUser, unauthorizedJson } from "@/lib/auth/require-user";
 import {
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
     const partners = await searchPartnersForPlatinumUpgrade(q, limit);
     return NextResponse.json({ ok: true, partners });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "검색 실패";
+    const message = publicErrorMessage(error, "검색 실패");
     return NextResponse.json({ ok: false, message }, { status: 500 });
   }
 }

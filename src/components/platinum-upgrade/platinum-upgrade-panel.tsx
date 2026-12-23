@@ -10,6 +10,7 @@ import {
   Search,
   Sparkles
 } from "lucide-react";
+import { formatBusinessNumberDisplay } from "@/lib/partner-application/contract-dates";
 
 type SearchHit = {
   id: string;
@@ -243,7 +244,7 @@ export function PlatinumUpgradePanel() {
                   <span className="text-sm font-medium text-slate-900">{hit.company_name}</span>
                   <span className="text-xs text-slate-500">
                     {hit.partner_no}
-                    {hit.business_number ? ` · ${hit.business_number}` : ""}
+                    {hit.business_number ? ` · ${formatBusinessNumberDisplay(hit.business_number)}` : ""}
                     {` · ${hit.grade_label}`}
                     {hit.is_platinum ? " (Platinum)" : ""}
                   </span>
@@ -290,7 +291,7 @@ export function PlatinumUpgradePanel() {
               </span>
             ) : null}
           </label>
-          <Field label="사업자등록번호" value={selected?.business_number ?? ""} />
+          <Field label="사업자등록번호" value={selected?.business_number ? formatBusinessNumberDisplay(selected.business_number) : ""} />
           <Field label="대표이사" value={selected?.ceo_name ?? ""} />
         </div>
 

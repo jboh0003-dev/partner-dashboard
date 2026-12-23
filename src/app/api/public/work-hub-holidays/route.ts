@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
     );
   } catch (error) {
     return NextResponse.json(
-      { ok: false, year, holidays: [], error: error instanceof Error ? error.message : "holiday fetch failed" },
+      { ok: false, year, holidays: [], error: publicErrorMessage(error, "holiday fetch failed") },
       { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   }

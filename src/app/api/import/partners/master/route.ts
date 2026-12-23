@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -8,6 +10,8 @@ import {
 } from "@/lib/imports/partner-master";
 import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
 import { fetchPendingReviewQueueKeys, reviewQueueKey } from "@/lib/imports/review-queue";
+import { UploadRollback } from "@/lib/imports/upload-rollback";
+import { normalizeBusinessNumber } from "@/lib/partner-match";
 
 const MasterRowSchema = z.object({
   row_number: z.number().int(),
@@ -56,8 +60,11 @@ type RowResult = {
 };
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   const supabase = createAdminClient();
   let importJobId: string | null = null;
+  const rollback = new UploadRollback();
 
   try {
     const json = await request.json();
@@ -134,6 +141,22 @@ export async function POST(request: Request) {
       { uploadMode: parsed.upload_mode }
     );
     const analysisMap = new Map(analysis.items.map((item) => [item.row_number, item]));
+    const partnerBefore = new Map(
+      (partnerData as Record<string, unknown>[]).map((row) => [String(row.id), row])
+    );
+
+    // 사전검증: 쓰기 시작 전에 전 행의 저장 대상을 확인해 부분 반영을 줄인다.
+    for (const item of analysis.items) {
+      if (item.action === "update" && !item.matched_partner_id) {
+        throw new Error("수정 대상 파트너를 확인하지 못한 행이 있습니다. 업로드를 중단했습니다.");
+      }
+      if (item.action === "create") {
+        const row = parsed.rows.find((r) => r.row_number === item.row_number);
+        if (!row?.company_name?.trim()) {
+          throw new Error("회사명이 없는 행이 있습니다. 업로드를 중단했습니다.");
+        }
+      }
+    }
 
     let createdCount = 0;
     let updatedCount = 0;
@@ -166,7 +189,7 @@ export async function POST(request: Request) {
           reason: item.reason
         });
         if (!pendingReviewKeys.has(queueKey)) {
-          const { error } = await supabase.from("import_review_queue").insert({
+          const { data: queued, error } = await supabase.from("import_review_queue").insert({
             import_job_id: importJobId,
             import_type: "partner_master_upload",
             row_number: row.row_number,
@@ -174,10 +197,11 @@ export async function POST(request: Request) {
             reason: item.reason,
             raw_data: row,
             status: "pending"
-          });
+          }).select("id").single();
           if (error) {
             throw new Error(error.message);
           }
+          if (queued?.id) rollback.trackCreated("import_review_queue", queued.id as string);
           pendingReviewKeys.add(queueKey);
         }
         results.push({
@@ -219,7 +243,8 @@ export async function POST(request: Request) {
           throw new Error(error?.message ?? "partner create 실패");
         }
 
-        await upsertContractContact(supabase, data.id as string, row);
+        rollback.trackCreated("partners", data.id as string);
+        await upsertContractContact(supabase, data.id as string, row, rollback);
 
         createdCount += 1;
         results.push({
@@ -244,7 +269,12 @@ export async function POST(request: Request) {
         throw new Error(error.message);
       }
 
-      await upsertContractContact(supabase, item.matched_partner_id, row);
+      const before = partnerBefore.get(item.matched_partner_id);
+      if (before) {
+        const { id: _id, ...beforeFields } = before;
+        rollback.trackUpdated("partners", item.matched_partner_id, beforeFields);
+      }
+      await upsertContractContact(supabase, item.matched_partner_id, row, rollback);
 
       updatedCount += 1;
       results.push({
@@ -291,12 +321,14 @@ export async function POST(request: Request) {
       results
     });
   } catch (error) {
+    // 부분 반영 방지: 이번 요청이 만든/수정한 행을 되돌린다.
+    await rollback.rollback(supabase).catch(() => {});
     if (importJobId) {
       await supabase
         .from("import_jobs")
         .update({
           status: "failed",
-          error_message: error instanceof Error ? error.message : "알 수 없는 오류"
+          error_message: publicErrorMessage(error, "알 수 없는 오류")
         })
         .eq("id", importJobId);
     }
@@ -304,7 +336,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "파트너 기본정보 저장에 실패했습니다."
+        message: "파트너 기본정보 저장에 실패해 반영을 되돌렸습니다. 파일 내용을 확인해 다시 시도해 주세요."
       },
       { status: 400 }
     );
@@ -328,7 +360,7 @@ function buildPartnerPayload(row: ImportRow): Record<string, unknown> {
   } else if (row.grade_raw) {
     payload.grade_raw = row.grade_raw;
   }
-  if (row.business_number) payload.business_number = row.business_number;
+  if (row.business_number) payload.business_number = normalizeBusinessNumber(row.business_number);
   if (row.website) payload.website = row.website;
   if (row.ceo_name) payload.ceo_name = row.ceo_name;
   if (row.address) payload.address = row.address;
@@ -352,7 +384,8 @@ function buildPartnerPayload(row: ImportRow): Record<string, unknown> {
 async function upsertContractContact(
   supabase: ReturnType<typeof createAdminClient>,
   partnerId: string,
-  row: ImportRow
+  row: ImportRow,
+  rollback?: UploadRollback
 ) {
   if (!row.contract_contact_name && !row.contract_contact_phone && !row.contract_contact_email) {
     return;
@@ -360,7 +393,7 @@ async function upsertContractContact(
 
   const { data: existingContacts, error: loadError } = await supabase
     .from("partner_contacts")
-    .select("id, name, phone, email")
+    .select("*")
     .eq("partner_id", partnerId)
     .eq("is_contract_contact", true);
 
@@ -397,11 +430,15 @@ async function upsertContractContact(
     if (error) {
       throw new Error(error.message);
     }
+    const { id: _id, created_at: _createdAt, ...before } = matched as Record<string, unknown>;
+    rollback?.trackUpdated("partner_contacts", matched.id as string, before);
     return;
   }
 
-  const { error } = await supabase.from("partner_contacts").insert(payload);
-  if (error) {
-    throw new Error(error.message);
+  const { data: createdContact, error } = await supabase
+    .from("partner_contacts").insert(payload).select("id").single();
+  if (error || !createdContact) {
+    throw new Error(error?.message ?? "계약담당자 저장 실패");
   }
+  rollback?.trackCreated("partner_contacts", createdContact.id as string);
 }

@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import type { PartnerMasterDbRow } from "@/lib/imports/partner-master";
 import { findPartnerDuplicateGroups } from "@/lib/partners/duplicates";
@@ -22,7 +23,7 @@ export async function GET() {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "중복 탐지 실패"
+        message: publicErrorMessage(error, "중복 탐지 실패")
       },
       { status: 400 }
     );

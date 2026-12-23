@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -17,6 +19,8 @@ const PayloadSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const json = await request.json();
     const parsed = PayloadSchema.parse(json);
@@ -88,7 +92,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         message:
-          error instanceof Error ? error.message : "정기교육 참석자 미리보기에 실패했습니다."
+          publicErrorMessage(error, "정기교육 참석자 미리보기에 실패했습니다.")
       },
       { status: 400 }
     );

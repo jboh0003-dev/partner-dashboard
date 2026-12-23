@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
         }
         copied += 1; copiedBytes += buffer.length;
       } catch (e) {
-        failures.push({ path: object.path, message: e instanceof Error ? e.message : "복사 실패" });
+        failures.push({ path: object.path, message: publicErrorMessage(e, "복사 실패") });
       }
     }
     const nextCursor = input.cursor + batch.length;
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "R2 이전 실패" },
+      { ok: false, message: publicErrorMessage(error, "R2 이전 실패") },
       { status: 500 }
     );
   }

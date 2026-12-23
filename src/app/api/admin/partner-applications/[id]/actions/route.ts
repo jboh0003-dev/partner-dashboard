@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin, forbiddenJson } from "@/lib/auth/require-admin";
@@ -90,7 +91,7 @@ export async function POST(request: Request, context: Ctx) {
         updated_at: new Date().toISOString()
       })
       .eq("id", id);
-    if (error) return NextResponse.json({ ok: false, message: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ ok: false, message: publicErrorMessage(error, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.") }, { status: 500 });
     await logApplicationEvent(supabase, id, "revision_requested", reason, {}, reviewedBy);
     return NextResponse.json({ ok: true });
   }
@@ -110,7 +111,7 @@ export async function POST(request: Request, context: Ctx) {
         updated_at: new Date().toISOString()
       })
       .eq("id", id);
-    if (error) return NextResponse.json({ ok: false, message: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ ok: false, message: publicErrorMessage(error, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.") }, { status: 500 });
     await logApplicationEvent(
       supabase,
       id,
@@ -131,7 +132,7 @@ export async function POST(request: Request, context: Ctx) {
         updated_at: new Date().toISOString()
       })
       .eq("id", id);
-    if (error) return NextResponse.json({ ok: false, message: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ ok: false, message: publicErrorMessage(error, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.") }, { status: 500 });
     await logApplicationEvent(supabase, id, "under_review", "검토 시작", {}, reviewedBy);
     return NextResponse.json({ ok: true });
   }
@@ -150,7 +151,7 @@ export async function POST(request: Request, context: Ctx) {
       .from("partner_applications")
       .update({ admin_memo: parsed.data.memo, updated_at: new Date().toISOString() })
       .eq("id", id);
-    if (error) return NextResponse.json({ ok: false, message: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ ok: false, message: publicErrorMessage(error, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.") }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
 

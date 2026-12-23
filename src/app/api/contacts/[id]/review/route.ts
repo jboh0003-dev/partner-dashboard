@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -71,7 +72,7 @@ export async function POST(
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "처리에 실패했습니다." },
+      { ok: false, message: publicErrorMessage(error, "처리에 실패했습니다.") },
       { status: 400 }
     );
   }

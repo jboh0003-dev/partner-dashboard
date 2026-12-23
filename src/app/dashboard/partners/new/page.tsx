@@ -1,15 +1,22 @@
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/require-admin";
+import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
+import { normalizeBusinessNumber, normalizeCompanyName } from "@/lib/partner-match";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { SubmitButton } from "./submit-button";
 
 async function createPartner(formData: FormData) {
   "use server";
 
-  const supabase = await createClient();
+  const auth = await requireAdmin();
+  if (!auth.ok) throw new Error("관리자 권한이 필요합니다.");
+  const supabase = createAdminClient();
 
   const payload = {
     company_name: String(formData.get("company_name") ?? "").trim(),
-    business_number: String(formData.get("business_number") ?? "").trim() || null,
+    // 사업자번호는 하이픈 없이 숫자만 저장하고 비교도 숫자 기준으로 한다.
+    business_number: normalizeBusinessNumber(String(formData.get("business_number") ?? "")),
     grade: String(formData.get("grade") ?? "silver"),
     status: String(formData.get("status") ?? "active"),
     ceo_name: String(formData.get("ceo_name") ?? "").trim() || null,
@@ -23,11 +30,35 @@ async function createPartner(formData: FormData) {
   if (!payload.company_name) {
     throw new Error("파트너사명은 필수입니다.");
   }
+  if (payload.business_number && payload.business_number.length !== 10) {
+    throw new Error("사업자번호는 숫자 10자리로 입력해 주세요.");
+  }
+
+  const existing = await fetchAllRows<Record<string, unknown>>((from, to) =>
+    supabase.from("partners").select("id, company_name, business_number")
+      .is("deleted_at", null).order("id", { ascending: true }).range(from, to) as PromiseLike<{
+        data: Record<string, unknown>[] | null;
+        error: { message: string } | null;
+      }>
+  ).catch(() => null);
+  if (!existing) throw new Error("기존 파트너를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+  const nameKey = normalizeCompanyName(payload.company_name);
+  const duplicate = existing.find(
+    (row) =>
+      (nameKey && normalizeCompanyName(String(row.company_name ?? "")) === nameKey) ||
+      (payload.business_number &&
+        normalizeBusinessNumber(row.business_number as string | null) === payload.business_number)
+  );
+  if (duplicate) {
+    throw new Error(
+      `이미 등록된 파트너입니다: ${String(duplicate.company_name ?? "")}. 기존 파트너에서 수정해 주세요.`
+    );
+  }
 
   const { data, error } = await supabase.from("partners").insert(payload).select("id").single();
 
   if (error) {
-    throw new Error(error.message);
+    throw new Error("파트너를 저장하지 못했습니다. 입력값을 확인해 주세요.");
   }
 
   redirect(`/dashboard/partners/${data.id}`);
@@ -77,9 +108,7 @@ export default function NewPartnerPage() {
         </div>
 
         <div className="mt-6 flex justify-end">
-          <button className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
-            저장
-          </button>
+<SubmitButton />
         </div>
       </form>
     </>

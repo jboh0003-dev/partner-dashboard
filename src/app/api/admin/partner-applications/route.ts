@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { forbiddenJson, requireAdmin } from "@/lib/auth/require-admin";
 import { unauthorizedJson } from "@/lib/auth/require-user";
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await query;
   if (error) {
-    return NextResponse.json({ ok: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ ok: false, message: publicErrorMessage(error, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.") }, { status: 500 });
   }
   return NextResponse.json({ ok: true, items: data ?? [] });
 }

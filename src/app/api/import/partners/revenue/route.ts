@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
@@ -39,6 +41,8 @@ const SaveSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   const supabase = createAdminClient();
   let importJobId: string | null = null;
 
@@ -185,7 +189,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "저장 실패"
+        message: publicErrorMessage(error, "저장 실패")
       },
       { status: 400 }
     );

@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -42,6 +44,8 @@ type RowResult = {
 };
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   const supabase = createAdminClient();
   let importJobId: string | null = null;
   let parsedFileName: string | null = null;
@@ -384,7 +388,7 @@ export async function POST(request: Request) {
         .from("import_jobs")
         .update({
           status: "failed",
-          error_message: error instanceof Error ? error.message : "알 수 없는 오류"
+          error_message: publicErrorMessage(error, "알 수 없는 오류")
         })
         .eq("id", importJobId);
     }
@@ -404,7 +408,7 @@ export async function POST(request: Request) {
           storage_file_deleted: true,
           storage_path: parsedStoragePath,
           status: "failed",
-          error_message: error instanceof Error ? error.message : "저장 실패",
+          error_message: publicErrorMessage(error, "저장 실패"),
           import_job_id: importJobId
         });
       }
@@ -414,7 +418,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         message:
-          error instanceof Error ? error.message : "정기교육 참석자 업로드 저장에 실패했습니다."
+          publicErrorMessage(error, "정기교육 참석자 업로드 저장에 실패했습니다.")
       },
       { status: 400 }
     );

@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -100,7 +101,7 @@ async function createProfileOnly(supabase: AuthAdmin, row: BulkClassifiedRow) {
     },
     { onConflict: "id" }
   );
-  if (error) return { ok: false as const, message: error.message };
+  if (error) return { ok: false as const, message: publicErrorMessage(error, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.") };
   return { ok: true as const };
 }
 

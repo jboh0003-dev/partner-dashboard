@@ -1,3 +1,4 @@
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -9,6 +10,7 @@ import {
 } from "@/lib/imports/partner-equipment";
 import { fetchAllRows } from "@/lib/imports/fetch-all-rows";
 import { fetchPendingReviewQueueKeys, reviewQueueKey } from "@/lib/imports/review-queue";
+import { UploadRollback } from "@/lib/imports/upload-rollback";
 
 const EquipmentRowSchema = z.object({
   row_number: z.number().int(),
@@ -45,8 +47,11 @@ const ImportPayloadSchema = z.object({
 type ImportRow = z.infer<typeof EquipmentRowSchema>;
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   const supabase = createAdminClient();
   let importJobId: string | null = null;
+  const rollback = new UploadRollback();
 
   try {
     const json = await request.json();
@@ -101,6 +106,16 @@ export async function POST(request: Request) {
     );
     const analysisMap = new Map(analysis.items.map((item) => [item.row_number, item]));
 
+    // 사전검증: 쓰기 시작 전에 전 행의 저장 대상을 확인해 부분 반영을 줄인다.
+    for (const item of analysis.items) {
+      if (item.action === "create" && !item.matched_partner_id) {
+        throw new Error("장비 저장 대상 파트너를 확인하지 못한 행이 있습니다. 업로드를 중단했습니다.");
+      }
+      if (item.action === "update" && (!item.matched_partner_id || !item.matched_asset_id)) {
+        throw new Error("장비 수정 대상을 확인하지 못한 행이 있습니다. 업로드를 중단했습니다.");
+      }
+    }
+
     let createdCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
@@ -137,7 +152,7 @@ export async function POST(request: Request) {
           reason: item.reason
         });
         if (!pendingReviewKeys.has(queueKey)) {
-          const { error } = await supabase.from("import_review_queue").insert({
+          const { data: queued, error } = await supabase.from("import_review_queue").insert({
             import_job_id: importJobId,
             import_type: "partner_equipment",
             row_number: row.row_number,
@@ -145,8 +160,9 @@ export async function POST(request: Request) {
             reason: item.reason,
             raw_data: row,
             status: "pending"
-          });
+          }).select("id").single();
           if (error) throw new Error(error.message);
+          if (queued?.id) rollback.trackCreated("import_review_queue", queued.id as string);
           pendingReviewKeys.add(queueKey);
         }
 
@@ -184,8 +200,10 @@ export async function POST(request: Request) {
           continue;
         }
         createdAssetKeys.add(assetKey);
-        const { error } = await supabase.from("partner_assets").insert(payload);
-        if (error) throw new Error(error.message);
+        const { data: createdAsset, error } = await supabase
+          .from("partner_assets").insert(payload).select("id").single();
+        if (error || !createdAsset) throw new Error(error?.message ?? "장비 저장 실패");
+        rollback.trackCreated("partner_assets", createdAsset.id as string);
         createdCount += 1;
         results.push({
           company_name: row.company_name,
@@ -200,11 +218,17 @@ export async function POST(request: Request) {
         throw new Error("업데이트 대상 asset_id가 없습니다.");
       }
 
+      const { data: beforeAsset } = await supabase
+        .from("partner_assets").select("*").eq("id", item.matched_asset_id).maybeSingle();
       const { error } = await supabase
         .from("partner_assets")
         .update(payload)
         .eq("id", item.matched_asset_id);
       if (error) throw new Error(error.message);
+      if (beforeAsset) {
+        const { id: _id, created_at: _createdAt, ...before } = beforeAsset as Record<string, unknown>;
+        rollback.trackUpdated("partner_assets", item.matched_asset_id, before);
+      }
 
       updatedCount += 1;
       results.push({
@@ -243,6 +267,8 @@ export async function POST(request: Request) {
       results
     });
   } catch (error) {
+    // 부분 반영 방지: 이번 요청이 만든/수정한 행을 되돌린다.
+    await rollback.rollback(supabase).catch(() => {});
     if (importJobId) {
       await supabase.from("import_jobs").update({ status: "failed" }).eq("id", importJobId);
     }
@@ -250,7 +276,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "장비 업로드 실패"
+        message: "장비 업로드에 실패해 반영을 되돌렸습니다. 파일 내용을 확인해 다시 시도해 주세요."
       },
       { status: 400 }
     );

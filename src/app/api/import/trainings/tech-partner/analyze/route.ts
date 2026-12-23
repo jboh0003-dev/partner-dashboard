@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseTechPartnerExamWorkbook } from "@/lib/excel/parse-tech-partner-exam";
@@ -6,6 +8,8 @@ import { analyzeTechPartnerTrainingUpload } from "@/lib/imports/tech-partner-tra
 import * as XLSX from "xlsx";
 
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const formData = await request.formData();
     const examFile = formData.get("exam_file");
@@ -76,7 +80,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "분석에 실패했습니다."
+        message: publicErrorMessage(error, "분석에 실패했습니다.")
       },
       { status: 400 }
     );

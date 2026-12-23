@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -36,6 +38,8 @@ const MatchPayloadSchema = z.object({
 
 /** 분석/미리보기 — read-only. partners / partner_contacts를 변경하지 않는다. */
 export async function POST(request: Request) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   try {
     const json = await request.json();
     const parsed = MatchPayloadSchema.parse(json);
@@ -82,7 +86,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        message: error instanceof Error ? error.message : "담당자 업로드 미리보기에 실패했습니다."
+        message: publicErrorMessage(error, "담당자 업로드 미리보기에 실패했습니다.")
       },
       { status: 400 }
     );

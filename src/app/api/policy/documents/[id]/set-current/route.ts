@@ -1,3 +1,5 @@
+import { publicErrorMessage } from "@/lib/api-error";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -6,6 +8,8 @@ export async function POST(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const adminGuard = await rejectUnlessAdmin();
+  if (adminGuard) return adminGuard;
   const { id } = await context.params;
   const supabase = createAdminClient();
 
@@ -41,7 +45,7 @@ export async function POST(
     return NextResponse.json({ ok: true, document_id: id });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "적용 실패" },
+      { ok: false, message: publicErrorMessage(error, "적용 실패") },
       { status: 400 }
     );
   }

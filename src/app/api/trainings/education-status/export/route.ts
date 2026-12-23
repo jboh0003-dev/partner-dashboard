@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "@/lib/api-error";
 import * as XLSX from "xlsx";
 import { NextResponse } from "next/server";
 import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
@@ -109,7 +110,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, message: error instanceof Error ? error.message : "교육 현황 다운로드 실패" },
+      { ok: false, message: publicErrorMessage(error, "교육 현황 다운로드 실패") },
       { status: 500 }
     );
   }
