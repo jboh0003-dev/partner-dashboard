@@ -12,10 +12,11 @@ import {SaleDetail} from "./sale-detail";
 import {ProjectRecord} from "./project-record";
 import {Period,thisYear} from "./period";
 import {Ledger,csv} from "./ledger";
+import {LinkageBadges,LinkageDetail,cleanPartnerName} from "./linkage";
 
 const box="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm";
-const field="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:border-slate-400";
-const muted="text-xs leading-5 text-slate-500";
+const field="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-base font-semibold text-slate-800 hover:border-slate-400";
+const muted="text-sm leading-6 text-slate-500";
 const stamp=(time:string)=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(time));
 const labels:Record<Mode,string>={"솔루션":"솔루션 매출","유지보수":"유지보수 매출","전체 매출":"전체 매출"};
 type Props={today:string;target?:{key:string;ref:string};through?:string;month?:string;period:string;setPeriod:(s:string,future?:boolean)=>void;initialCategory?:string;admin:boolean;directory:Partner[];snapshot:Snapshot;selected:string;pick:(v:string)=>void};
@@ -49,7 +50,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
  const rankType=selected?"고객사":rank==="제품"&&mode!=="솔루션"?"파트너":rank;
  const entries=rankType==="제품"?grouped:rankType==="고객사"?aggregate(shown,g=>g.p.client||"미입력"):partners;
  const maximum=Math.max(1,...entries.map(x=>Math.abs(x.value??0)));
- const title=(id:string)=>names.get(id)||"기존 파트너";
+ const title=(id:string)=>cleanPartnerName(names.get(id)||"기존 파트너");
  function clear(){open("");choose("")}
  function partner(id:string){
    pick(id);clear();query("");by("파트너");
@@ -134,8 +135,8 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
   <div className={"grid items-start gap-4 "+(shown.length?"xl:grid-cols-[minmax(0,1fr)_minmax(280px,25%)]":"")}>
    <section className={box+" overflow-hidden"}>
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-      <div><h2 className="text-base font-bold">{month&&Number(month.slice(5))+"월 "}{heading} · {shown.length}개 사업</h2>
-       <p className="text-sm font-semibold tabular-nums text-blue-800">{lines.length?lines.length+"건　"+(total==null?"미입력":fmt(total)+"원"):""}</p></div>
+      <div><h2 className="text-lg font-bold">{month&&Number(month.slice(5))+"월 "}{heading} · {shown.length}개 사업</h2>
+       <p className="text-base font-bold tabular-nums text-blue-800">{lines.length?lines.length+"건　"+(total==null?"미입력":fmt(total)+"원"):""}</p></div>
       <div className="flex items-center gap-2">
        {mode==="솔루션"&&!!grouped.length&&<select aria-label="등록 제품" className={field+" max-w-40"} value={product} onChange={e=>{choose(e.target.value);open("")}}>
         <option value="">등록 제품 전체</option>{grouped.map(g=><option key={g.id} value={g.id}>{g.id} ({g.count})</option>)}
@@ -149,7 +150,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
       <button className={field} onClick={()=>{setPeriod("전체");selectMode("전체 매출");query("")}}>전체 기간 매출 보기</button>
     </div>}
     {!!shown.length&&<div className="max-h-[65vh] overflow-y-auto">
-     <div className="sticky top-0 z-10 hidden grid-cols-[minmax(0,1fr)_21%_24%] gap-4 bg-slate-100 px-5 py-3 text-xs font-bold text-slate-600 md:grid">
+     <div className="sticky top-0 z-10 hidden grid-cols-[minmax(0,1fr)_21%_24%] gap-4 bg-slate-100 px-5 py-3 text-sm font-bold text-slate-600 md:grid">
        <span>사업명 / 최근 매출일</span><span>파트너 / 고객사</span><span className="text-right">{heading}액 (원)</span>
      </div>
      {shown.map(({p,label,latest,value,lines:parts},index)=>{
@@ -157,24 +158,25 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
        const targetHere=target?.key===p.key&&parts.some(l=>l.item.ref===target.ref);
        const unlinked=parts.filter(l=>missing(p,l.item)).length;
        return <article key={p.key} className="border-b border-slate-100 last:border-0">
-         <button className={"grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-4 text-left md:grid-cols-[minmax(0,1fr)_21%_24%] md:px-5 "+(active?"bg-blue-50":"hover:bg-slate-50")} aria-expanded={active} onClick={()=>open(active?"":p.key)}>
+         <button className={"grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-5 text-left md:grid-cols-[minmax(0,1fr)_21%_24%] md:px-5 "+(active?"bg-blue-50":"hover:bg-slate-50")} aria-expanded={active} onClick={()=>open(active?"":p.key)}>
            <span className="flex min-w-0 items-start gap-2">
-            {active?<ChevronDown size={17} className="mt-0.5 shrink-0 text-blue-700"/>:<ChevronRight size={17} className="mt-0.5 shrink-0 text-slate-400"/>}
+            {active?<ChevronDown size={22} className="mt-1 shrink-0 text-blue-700"/>:<ChevronRight size={22} className="mt-1 shrink-0 text-slate-400"/>}
             <span className="min-w-0">
-              <strong className="block break-words text-[15px] leading-6">{p.name||p.code||"사업명 미확인"}</strong>
-              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+              <LinkageBadges project={p}/>
+              <strong className="mt-2 block break-words text-lg leading-7">{p.name||p.code||"사업명 미확인"}</strong>
+              <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
                <span>{latest||"날짜 미확인"}</span>
                {mode==="솔루션"&&<span className="rounded bg-blue-50 px-1.5 py-0.5 font-bold text-blue-800">{label}</span>}
                {!!unlinked&&<span className="rounded bg-amber-50 px-1.5 py-0.5 font-bold text-amber-800">미연결 {unlinked}건</span>}
               </span>
             </span>
            </span>
-           <span className="col-span-2 min-w-0 break-words pl-6 text-sm md:col-span-1 md:pl-0"><b>{title(p.id)}</b><span className="ml-2 text-slate-500 md:ml-0 md:mt-1 md:block md:text-xs">{p.client}</span></span>
+           <span className="col-span-2 min-w-0 break-words pl-8 text-base md:col-span-1 md:pl-0"><b>{title(p.id)}</b><span className="ml-2 text-slate-600 md:ml-0 md:mt-1 md:block md:text-sm">{p.client}</span></span>
            <span className="col-start-2 row-start-1 text-right md:col-start-3">
-            <b className="break-words text-base tabular-nums">{fmt(value)}</b><span className={muted+" block"}>{parts.length}건</span>
+            <b className="break-words text-lg tabular-nums">{fmt(value)}</b><span className={muted+" block"}>{parts.length}건</span>
            </span>
          </button>
-         {active&&<div className="space-y-2 bg-slate-50 px-5 pb-4 pt-3 text-sm">
+         {active&&<div className="space-y-3 bg-slate-50 px-5 pb-5 pt-4 text-base">
            <div className="flex flex-wrap items-center justify-between gap-2">
              <b>{p.code} · 결재완료 <span className="ml-1 text-xs font-semibold text-slate-500">{index+1} / {shown.length}</span></b>
              <div className="flex flex-wrap items-center gap-1.5">
@@ -185,6 +187,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
                <button className={field} onClick={()=>open("")}>닫기</button>
              </div>
            </div>
+           <LinkageDetail project={p} partner={title(p.id)} admin={admin}/>
            {parts.map(({item:s,value:v},k)=>{
              const selectedSale=!!targetHere&&target?.ref===s.ref;
              return <SaleDetail key={s.ref} project={p} sale={s} value={v} mode={mode} partner={title(p.id)}
@@ -196,9 +199,9 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
     </div>}
     {!!candidates.length&&<div className="px-5 py-4">
      <h3 className="mb-2 font-bold">유지보수 후보 · {candidates.length}개 사업</h3>
-     {candidates.map(p=><article key={p.key} className="border-t py-3 text-sm">
-       <button className="w-full text-left font-semibold hover:underline" aria-expanded={focus===p.key} onClick={()=>open(focus===p.key?"":p.key)}>{p.name}<span className={muted+" block"}>{title(p.id)} · {p.client} · {p.code}</span></button>
-       {focus===p.key&&<div className="mt-2">매출일　{p.sales.filter(s=>(year==="전체"||s.year===year)&&matches(scope,missing(p,s))).map(s=>s.date).join(", ")}{admin&&<ProjectRecord project={p} version={snapshot.version}/>}</div>}
+     {candidates.map(p=><article key={p.key} className="border-t py-4 text-base">
+       <button className="w-full text-left font-semibold hover:underline" aria-expanded={focus===p.key} onClick={()=>open(focus===p.key?"":p.key)}><LinkageBadges project={p}/><span className="mt-2 block text-lg">{p.name}</span><span className={muted+" block"}>{title(p.id)} · {p.client} · {p.code}</span></button>
+       {focus===p.key&&<div className="mt-3 space-y-3"><LinkageDetail project={p} partner={title(p.id)} admin={admin}/><p>매출일　{p.sales.filter(s=>(year==="전체"||s.year===year)&&matches(scope,missing(p,s))).map(s=>s.date).join(", ")}{admin&&<ProjectRecord project={p} version={snapshot.version}/>}</p></div>}
      </article>)}
     </div>}
    </section>
@@ -212,9 +215,9 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
        const name=rankType==="파트너"?title(id):id;
        return <div className="flex items-start gap-1" key={id}><button className="block min-w-0 flex-1 rounded-lg px-1.5 py-2.5 text-left hover:bg-slate-50" title={rankType==="파트너"?"클릭하면 이 파트너만 보기":""}
          onClick={()=>{if(rankType==="파트너")partner(id);else if(rankType==="제품"){choose(id===product?"":id);open("")}else {query(id==="미입력"?"":id);clear()}}}>
-         <span className="flex items-start gap-2 text-sm"><span className="w-5 shrink-0 text-slate-400">{i+1}</span>
+         <span className="flex items-start gap-2 text-base"><span className="w-5 shrink-0 text-slate-400">{i+1}</span>
           <span className="min-w-0 flex-1"><b className="block break-words">{name}</b>
-            <span className="mt-1 flex justify-between text-xs tabular-nums text-slate-600"><span>{count}건</span><b>{fmt(value)}원</b></span>
+            <span className="mt-1 flex justify-between text-sm tabular-nums text-slate-600"><span>{count}건</span><b>{fmt(value)}원</b></span>
             <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className={"block h-full rounded-full "+((value??0)<0?"bg-rose-500":i<3?"bg-blue-600":"bg-slate-400")} style={{width:Math.abs(value??0)/maximum*100+"%"}}/></span>
           </span>
          </span>

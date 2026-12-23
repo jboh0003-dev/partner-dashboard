@@ -6,10 +6,12 @@ import type {Row,Config} from "./gateway";
 import {sync,decideVrb} from "./actions";
 import type {Candidate,VrbLinks} from "./candidates";
 import {formatWon as won} from "@/lib/cxms/amounts";
-const btn="rounded-lg border px-4 py-2 text-sm font-bold disabled:opacity-50";
+const btn="rounded-lg border px-4 py-2.5 text-base font-bold disabled:opacity-50";
+import {LinkBadge,cleanPartnerName} from "../linkage";
+import {ChevronDown,ChevronRight} from "lucide-react";
 type Group={code:string;name:string;client:string;names:string[];expected:number|null;sales:number|null};
 export function Panel({rows,fields,time,groups,connected,diagnostic,attempted,links,candidates}:{connected:boolean;diagnostic:string;attempted:string;rows:Row[];fields:string[];time:string;groups:Group[];links:VrbLinks;candidates:Candidate[]}){
- const [busy,set]=useState(false),[msg,tell]=useState(""),[q,search]=useState(""),[scope,filter]=useState("전체"),[settings,show]=useState(false),[limit,more]=useState(100);
+ const [busy,set]=useState(false),[msg,tell]=useState(""),[q,search]=useState(""),[scope,filter]=useState("전체"),[settings,show]=useState(false),[limit,more]=useState(100),[openKey,toggle]=useState("");
  const router=useRouter();
  async function run(c?:Config|"clear"){
  set(true);tell("처리 중입니다…");
@@ -27,10 +29,10 @@ export function Panel({rows,fields,time,groups,connected,diagnostic,attempted,li
   catch{tell("처리하지 못했습니다. 새로고침 후 다시 확인하세요.")}
   finally{set(false)}
  }
- return <main className="space-y-4 pb-10 text-sm">
+ return <main className="space-y-4 pb-10 text-base leading-7">
  <Link className="font-bold text-blue-700" href="/dashboard/revenue">← 매출분석</Link>
  <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-slate-950 p-6 text-white">
- <div><h1 className="text-xl font-bold">VRB 사업 검토</h1><p className="mt-2 text-slate-300">{time?"최근 갱신 "+new Date(time).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"저장된 VRB 목록 없음"}</p></div>
+ <div><h1 className="text-2xl font-bold">VRB 사업 검토</h1><p className="mt-2 text-slate-300">{time?"최근 갱신 "+new Date(time).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"저장된 VRB 목록 없음"}</p></div>
  {connected&&<div className="flex gap-2"><button className={btn} onClick={()=>show(!settings)}>연결 설정</button><button className={btn+" border-blue-600 bg-blue-600"} disabled={busy} onClick={()=>run()}>VRB 데이터 갱신</button></div>}
  </header>
  {(!connected||settings)&&<form autoComplete="off" className="space-y-4 rounded-2xl border bg-white p-5" onSubmit={e=>{e.preventDefault();const form=e.currentTarget;const f=new FormData(form);void run(Object.fromEntries(f) as Config);}}>
@@ -46,9 +48,9 @@ export function Panel({rows,fields,time,groups,connected,diagnostic,attempted,li
  <h2 className="font-bold">VRB 연결 후보 검토 · {candidates.length}건</h2>
  <p className="mt-1 text-slate-700">사업명 유사도 65% 이상, 고객사 일치, 프로젝트 연도 차이 1년 이내인 후보만 표시합니다. 승인한 후보만 연결됩니다.</p>
  <div className="mt-3 space-y-2">{candidates.map(c=><div key={c.vrbNo+c.cxmsCode} className="flex flex-wrap items-center gap-3 rounded-lg bg-white p-3">
-  <div className="min-w-64 flex-1"><b>{c.vrbName}</b><small className="block text-slate-500">VRB {c.vrbCode} · {c.vrbNo} · {c.client}</small></div>
+  <div className="min-w-64 flex-1"><LinkBadge tone="warn" label="VRB 미연동 · 후보"/><b className="mt-1.5 block text-lg">{c.vrbName}</b><small className="block text-sm text-slate-600">VRB {c.vrbCode} · {c.vrbNo} · {c.client}</small></div>
   <span className="font-bold text-amber-800">유사도 {Math.round(c.similarity*100)}%</span>
-  <div className="min-w-64 flex-1"><b>{c.cxmsName}</b><small className="block text-slate-500">CXMS {c.cxmsCode} · {c.partners.join(", ")||"파트너 미확인"}</small></div>
+  <div className="min-w-64 flex-1"><b className="text-lg">{c.cxmsName}</b><small className="block text-sm text-slate-600">CXMS {c.cxmsCode} · {c.partners.map(cleanPartnerName).join(", ")||"파트너 미확인"}</small></div>
   <div className="flex gap-2"><button disabled={busy} className={btn+" border-blue-600 bg-blue-600 text-white"} onClick={()=>decide(c,true)}>승인 연결</button>
   <button disabled={busy} className={btn} onClick={()=>decide(c,false)}>거절</button></div>
  </div>)}</div>
@@ -57,8 +59,40 @@ export function Panel({rows,fields,time,groups,connected,diagnostic,attempted,li
  <p>파트너 집계에 포함된 CXMS 사업을 코드로 대조합니다. 동일 사업의 VRB가 여러 건이면 같은 금액이 반복 표시됩니다. 파트너 귀속과 실적 합계는 변경되지 않습니다.</p>
  <section className="overflow-hidden rounded-xl border bg-white">
  <div className="flex flex-wrap items-center gap-3 p-4"><input type="search" className="min-w-48 flex-1 rounded-lg border p-3" placeholder="VRB 번호 · 사업명 · 고객사 · 파트너 검색" value={q} onChange={e=>search(e.target.value)}/><span>{filtered.length}건</span><Link className={btn} href="/dashboard/revenue/raw">원본 매출 연결 관리</Link></div>
- <div className="max-h-[60vh] overflow-auto"><table className="w-full min-w-[940px] text-left"><thead className="sticky top-0 bg-slate-100"><tr>{["사업 / 프로젝트 코드","고객사","사업 · 비용 진행 상태","CXMS 파트너","인벤토리 예상 제품액","결재완료 매출 누계"].map(k=><th key={k} className="p-3">{k}</th>)}</tr></thead>
- <tbody>{filtered.slice(0,limit).map(r=>{const g=index.get(effective(r));return <tr className="border-t" key={JSON.stringify(r)}><td className="max-w-xs p-3"><b>{r.name}</b><small className="block text-slate-500">{r.code}{links.approved[r.no]?" → 승인 연결 "+links.approved[r.no]:""} · {r.no} · {r.type}</small></td><td className="p-3">{r.client}</td><td className="p-3">사업 {r.biz||"—"}<br/>비용 {r.cost||"—"}</td><td className="p-3">{g?.names.join(", ")||"미확인"}</td><td className="p-3 text-right">{won(g?.expected)}</td><td className="p-3 text-right font-bold">{won(g?.sales)}</td></tr>})}</tbody></table></div>
+ <div className="max-h-[65vh] overflow-auto"><table className="w-full min-w-[1040px] text-left"><thead className="sticky top-0 bg-slate-100"><tr>{["연동 여부","사업 / 프로젝트 코드","고객사","사업 · 비용 진행 상태","CXMS 파트너","인벤토리 예상 제품액","결재완료 매출 누계"].map(k=><th key={k} className="p-3.5">{k}</th>)}</tr></thead>
+ <tbody>{filtered.slice(0,limit).map(r=>{const g=index.get(effective(r)),approved=!!links.approved[r.no],key=r.no+"|"+r.code,open=openKey===key;return <>
+ <tr className={"border-t "+(open?"bg-blue-50":"")} key={key}>
+  <td className="p-3.5"><button className="flex items-center gap-2 text-left" aria-expanded={open} onClick={()=>toggle(open?"":key)}>
+   {open?<ChevronDown size={20}/>:<ChevronRight size={20}/>}
+   {g?<LinkBadge tone={approved?"info":"ok"} label={approved?"VRB 승인 연결":"VRB 연동됨"}/>:<LinkBadge tone="bad" label="VRB 미연동"/>}
+  </button></td>
+  <td className="max-w-sm p-3.5"><button className="text-left" onClick={()=>toggle(open?"":key)}><b className="text-lg leading-7">{r.name}</b><small className="block text-sm text-slate-600">{r.code}{approved?" → 승인 연결 "+links.approved[r.no]:""} · {r.no} · {r.type}</small></button></td>
+  <td className="p-3.5">{r.client}</td><td className="p-3.5">사업 {r.biz||"—"}<br/>비용 {r.cost||"—"}</td>
+  <td className="p-3.5">{g?g.names.map(cleanPartnerName).join(", "):<span className="font-bold text-red-800">미확인 · 미연동</span>}</td>
+  <td className="p-3.5 text-right tabular-nums">{won(g?.expected)}</td><td className="p-3.5 text-right font-bold tabular-nums">{won(g?.sales)}</td></tr>
+ {open&&<tr key={key+"-detail"} className="bg-slate-50"><td colSpan={7} className="p-4">
+  <div className="grid gap-3 lg:grid-cols-2">
+   <section className={"rounded-2xl border-2 p-4 "+(g?"border-emerald-200 bg-emerald-50/60":"border-red-300 bg-red-50/70")}>
+    <h3 className="mb-2 flex flex-wrap items-center gap-2 text-lg font-extrabold">인벤토리 · CXMS
+     {g?<LinkBadge tone="ok" label="인벤토리 연결됨"/>:<LinkBadge tone="bad" label="인벤토리 미연결"/>}</h3>
+    {g?<dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+      {[["프로젝트 코드",g.code],["사업명",g.name],["고객사",g.client],["파트너",g.names.map(cleanPartnerName).join(", ")],
+        ["인벤토리 예상 제품액",won(g.expected)],["결재완료 매출 누계",won(g.sales)]].map(([k,v])=>
+      <div key={k}><dt className="text-sm font-semibold text-slate-500">{k}</dt><dd className="break-words font-bold">{v||"미확인"}</dd></div>)}
+     </dl>:<p className="font-bold">CXMS 인벤토리 사업과 연결되지 않았습니다. 프로젝트 코드 {effective(r)}로 대조한 결과입니다.</p>}
+   </section>
+   <section className="rounded-2xl border-2 border-blue-200 bg-blue-50/60 p-4">
+    <h3 className="mb-2 flex flex-wrap items-center gap-2 text-lg font-extrabold">VRB
+     {g?<LinkBadge tone={approved?"info":"ok"} label={approved?"VRB 승인 연결":"VRB 연동됨"}/>:<LinkBadge tone="bad" label="VRB 미연동"/>}</h3>
+    <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+     {[["VRB 번호",r.no],["VRB 프로젝트 코드",r.code],["VRB 사업명",r.name],["고객사",r.client],
+       ["사업 진행 상태",r.biz||"—"],["비용 진행 상태",r.cost||"—"],["구분",r.type]].map(([k,v])=>
+     <div key={k}><dt className="text-sm font-semibold text-slate-500">{k}</dt><dd className="break-words font-bold">{v||"미확인"}</dd></div>)}
+    </dl>
+   </section>
+  </div>
+ </td></tr>}
+ </>})}</tbody></table></div>
  {filtered.length>limit&&<button className="w-full p-3" onClick={()=>more(limit+100)}>더 보기</button>}
  </section>
  <details><summary className="cursor-pointer">기본 정보 표본 1건 · 응답 항목명 확인</summary><p className="mt-2 break-words">{fields.join(", ")}</p></details>

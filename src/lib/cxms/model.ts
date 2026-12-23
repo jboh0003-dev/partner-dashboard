@@ -19,7 +19,8 @@ export type ReviewSale={vrb?:string;order?:string;goods?:number|null;service?:nu
   reason:string;amount:number|null;product:number|null;maintenance:number|null;
   hasInventory:boolean;hasOrder:boolean;
 };
-export type Item={vrb?:string;basis?:string;hasRecord?:boolean;saleRef?:string;detail?:RecordDetail;products?:string[];buyer?:string;maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
+export type VrbLink={no:string;code:string;name:string;client:string;biz:string;cost:string;type:string;approved:boolean};
+export type Item={vrb?:string;vrbLinks?:VrbLink[];basis?:string;hasRecord?:boolean;saleRef?:string;detail?:RecordDetail;products?:string[];buyer?:string;maintenance?:number|null;goods?:number|null;service?:number|null;businessType?:string;status?:string;order?:string;product?:number|null;id:string;code:string;name:string;client:string;year:string;date:string;type:string;amount:number|null;stage:string;ref:string;cb:number;viola:number;cmp:number};
 export const norm=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/\s/g,"").replace(/^(주식회사|\(주\))|(?:주식회사|\(주\))$/g,"");
 export function yearOf(v:unknown){
  const y=String(v??"").match(/^(?:FY)?(20\d\d|\d\d)(?:\D|$)/i)?.[1];
