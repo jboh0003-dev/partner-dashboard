@@ -6,6 +6,9 @@ export const groups=["전체","솔루션","유지보수","혼합","기타·미�
 export type Group=typeof groups[number];
 export type Project={
   key:string; id:string; code:string; name:string; client:string;
+  // vrb: undefined = VRB snapshot not checked, "" = checked but unmatched,
+  // otherwise the linked VRB number(s). Set on rows by vrbIndex (page.tsx).
+  vrb?:string; noOrder:boolean;
   inventory?:Item; orders:Item[]; sales:Item[]; category:Group; reason:string;
 };
 export const hasBreakdown=(i:Item)=>Object.prototype.hasOwnProperty.call(i,"maintenance");
@@ -42,7 +45,7 @@ export function buildProjects(rows:Item[]){
   function add(row:Item){
     const key=JSON.stringify([row.id,row.code]);
     const project:Project={key,id:row.id,code:row.code,name:row.name,client:row.client,
-      orders:[],sales:[],category:"기타·미분류",reason:""};
+      vrb:row.vrb,noOrder:false,orders:[],sales:[],category:"기타·미분류",reason:""};
     projects.set(key,project);
     return project;
   }
@@ -52,15 +55,17 @@ export function buildProjects(rows:Item[]){
   const orderKey=(r:Item)=>JSON.stringify([r.code,r.order]);
   for(const r of rows)if(r.type==="수주"&&r.order){
     const p=inventory.get(r.code)??projects.get(JSON.stringify([r.id,r.code]))??add(r);
+    if(p.vrb===undefined)p.vrb=r.vrb;
     p.orders.push({...r,id:p.id});orders.set(orderKey(r),p);
   }
   for(const r of rows)if(isApprovedSale(r)){
     const match=r.order?orders.get(orderKey(r)):undefined;
     const p=match?.id===r.id?match:projects.get(JSON.stringify([r.id,r.code]))??add(r);
+    if(p.vrb===undefined)p.vrb=r.vrb;
     p.sales.push(r);
   }
   const output=Array.from(projects.values());
-  for(const p of output)classify(p);
+  for(const p of output){classify(p);p.noOrder=!!p.inventory&&p.orders.length===0}
   return output;
 }
 
