@@ -25,7 +25,7 @@ export function SaleDetail({project:p,sale:s,value,mode,partner,version,admin,pa
    <button type="button" onClick={()=>toggle(!visible)} aria-expanded={visible}
      className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-4 text-left text-base hover:bg-blue-50">
      {visible?<ChevronDown size={20}/>:<ChevronRight size={20}/>}
-     <LinkageBadges project={p}/>
+     <LinkageBadges project={p} partner={partner} sale={s}/>
      <b className="text-lg">{s.date||"일자 미확인"}</b>
      <span className="break-all text-slate-700">{salesRef(s)}</span>
      <span className="rounded bg-emerald-50 px-2.5 py-1 text-sm font-bold text-emerald-800">{s.stage}</span>

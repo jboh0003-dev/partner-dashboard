@@ -162,7 +162,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
            <span className="flex min-w-0 items-start gap-2">
             {active?<ChevronDown size={22} className="mt-1 shrink-0 text-blue-700"/>:<ChevronRight size={22} className="mt-1 shrink-0 text-slate-400"/>}
             <span className="min-w-0">
-              <LinkageBadges project={p}/>
+              <LinkageBadges project={p} partner={title(p.id)}/>
               <strong className="mt-2 block break-words text-lg leading-7">{p.name||p.code||"사업명 미확인"}</strong>
               <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
                <span>{latest||"날짜 미확인"}</span>
@@ -200,7 +200,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
     {!!candidates.length&&<div className="px-5 py-4">
      <h3 className="mb-2 font-bold">유지보수 후보 · {candidates.length}개 사업</h3>
      {candidates.map(p=><article key={p.key} className="border-t py-4 text-base">
-       <button className="w-full text-left font-semibold hover:underline" aria-expanded={focus===p.key} onClick={()=>open(focus===p.key?"":p.key)}><LinkageBadges project={p}/><span className="mt-2 block text-lg">{p.name}</span><span className={muted+" block"}>{title(p.id)} · {p.client} · {p.code}</span></button>
+       <button className="w-full text-left font-semibold hover:underline" aria-expanded={focus===p.key} onClick={()=>open(focus===p.key?"":p.key)}><LinkageBadges project={p} partner={title(p.id)}/><span className="mt-2 block text-lg">{p.name}</span><span className={muted+" block"}>{title(p.id)} · {p.client} · {p.code}</span></button>
        {focus===p.key&&<div className="mt-3 space-y-3"><LinkageDetail project={p} partner={title(p.id)} admin={admin}/><p>매출일　{p.sales.filter(s=>(year==="전체"||s.year===year)&&matches(scope,missing(p,s))).map(s=>s.date).join(", ")}{admin&&<ProjectRecord project={p} version={snapshot.version}/>}</p></div>}
      </article>)}
     </div>}

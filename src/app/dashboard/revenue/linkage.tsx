@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {CheckCircle2,XCircle,AlertTriangle,HelpCircle,Link2} from "lucide-react";
 import type {Project} from "@/lib/cxms/projects";
+import {norm,type Item} from "@/lib/cxms/model";
 import {formatAmount as fmt} from "@/lib/cxms/amounts";
 
 // 표시 전용: 법인 접두사는 빼고 보여준다(원본 데이터는 그대로).
@@ -34,10 +35,27 @@ export function vrbState(p:Project):{tone:Tone;label:string}{
  return {tone:"ok",label:"VRB 연동됨"};
 }
 
+// 파트너 확정 여부: 매출품의 매출처에 파트너가 직접 적혀 있으면 확정.
+// 인벤토리 계약업체·연결 수주로만 붙은 건은 파트너와 실제로 했는지 확인필요.
+const alias=(s:string)=>{let k=norm(s);if(k.startsWith("효성"))k="효성인포메이션시스템";if(k==="정원앤시스")k="정원엔시스";if(k==="엔티에스")k="앤티에스";return k};
+export const saleConfirmed=(s:Item,partner:string)=>
+ s.basis==="매출처"||(s.basis??"").startsWith("직접 확인")||(!!partner&&!!s.buyer&&alias(s.buyer)===alias(partner));
+export function partnerState(p:Project,partner:string,sale?:Item):{tone:Tone;label:string}{
+ const sales=sale?[sale]:p.sales;
+ if(!sales.length)return {tone:"muted",label:"매출 없음 · 파트너 미확정"};
+ const need=sales.filter(s=>!saleConfirmed(s,partner)).length;
+ if(!need)return {tone:"ok",label:"파트너 확정 · 매출에 있음"};
+ return {tone:"warn",label:"파트너 확인필요 · 매출에 없음"+(sales.length>1?" "+need+"건":"")};
+}
+// 조달 확정 신호는 세금계산서 발행 경로가 나라장터인 경우뿐이다. 나머지는 미확인이라 표시하지 않는다.
+export const isG2b=(p:Project,sale?:Item)=>(sale?[sale]:p.sales).some(s=>(s.detail?.invoiceType??"").includes("나라장터"));
+
 // 행 맨 먼저 보이는 연동 여부 배지 묶음. 접힌 상태에서도 항상 보인다.
-export function LinkageBadges({project:p}:{project:Project}){
- const inv=inventoryState(p),vrb=vrbState(p);
+export function LinkageBadges({project:p,partner="",sale}:{project:Project;partner?:string;sale?:Item}){
+ const inv=inventoryState(p),vrb=vrbState(p),ps=partnerState(p,partner,sale);
  return <span className="flex flex-wrap items-center gap-2">
+  <LinkBadge tone={ps.tone} label={ps.label}/>
+  {isG2b(p,sale)&&<LinkBadge tone="info" label="조달 · 나라장터 발행"/>}
   <LinkBadge tone={inv.tone} label={inv.label}/>
   <LinkBadge tone={vrb.tone} label={vrb.label}/>
   {p.orders.length>0
@@ -64,6 +82,7 @@ export function LinkageDetail({project:p,partner,admin}:{project:Project;partner
    {inv?<dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
      <Field label="프로젝트 코드" value={p.code}/>
      <Field label="계약업체 · 파트너" value={cleanPartnerName(partner)}/>
+     <Field label="파트너 확정 여부" value={partnerState(p,partner).label}/>
      <Field label="사업명" value={inv.name||p.name}/>
      <Field label="고객사" value={inv.client||p.client}/>
      <Field label="예상 수주 시기" value={[inv.year,inv.date].filter(Boolean).join(" ")}/>
