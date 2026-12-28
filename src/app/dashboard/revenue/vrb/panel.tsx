@@ -4,6 +4,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import type {Row,Config} from "./gateway";
 import {sync,decideVrb} from "./actions";
+import {CandidateDetail} from "./candidate-detail";
 import type {Candidate,VrbLinks} from "./candidates";
 import {formatWon as won} from "@/lib/cxms/amounts";
 const btn="rounded-lg border px-4 py-2.5 text-base font-bold disabled:opacity-50";
@@ -46,14 +47,14 @@ export function Panel({rows,fields,time,groups,connected,diagnostic,attempted,li
  {!!time&&<>
  {!!candidates.length&&<section className="rounded-xl border border-amber-300 bg-amber-50 p-4">
  <h2 className="font-bold">VRB 연결 후보 검토 · {candidates.length}건</h2>
- <p className="mt-1 text-slate-700">사업명 유사도 65% 이상, 고객사 일치, 프로젝트 연도 차이 1년 이내인 후보만 표시합니다. 승인한 후보만 연결됩니다.</p>
- <div className="mt-3 space-y-2">{candidates.map(c=><div key={c.vrbNo+c.cxmsCode} className="flex flex-wrap items-center gap-3 rounded-lg bg-white p-3">
+ <p className="mt-1 text-slate-700">사업명 유사도 65% 이상, 고객사 일치, 프로젝트 연도 차이 1년 이내인 후보만 표시합니다. 유사도는 참고용입니다. 원본 상세를 비교한 후 승인한 후보만 연결됩니다.</p>
+ <div className="mt-3 space-y-2">{candidates.map(c=><div key={c.vrbNo+c.cxmsCode} className="rounded-lg bg-white p-3"><div className="flex flex-wrap items-center gap-3">
   <div className="min-w-64 flex-1"><LinkBadge tone="warn" label="VRB 미연동 · 후보"/><b className="mt-1.5 block text-lg">{c.vrbName}</b><small className="block text-sm text-slate-600">VRB {c.vrbCode} · {c.vrbNo} · {c.client}</small></div>
   <span className="font-bold text-amber-800">유사도 {Math.round(c.similarity*100)}%</span>
   <div className="min-w-64 flex-1"><b className="text-lg">{c.cxmsName}</b><small className="block text-sm text-slate-600">CXMS {c.cxmsCode} · {c.partners.map(cleanPartnerName).join(", ")||"파트너 미확인"}</small></div>
   <div className="flex gap-2"><button disabled={busy} className={btn+" border-blue-600 bg-blue-600 text-white"} onClick={()=>decide(c,true)}>승인 연결</button>
   <button disabled={busy} className={btn} onClick={()=>decide(c,false)}>거절</button></div>
- </div>)}</div>
+ </div><CandidateDetail vrbNo={c.vrbNo} cxmsCode={c.cxmsCode}/></div>)}</div>
  </section>}
  <section className="grid grid-cols-3 gap-3">{["전체","연결","미연결"].map((s,i)=><button className={"rounded-xl border bg-white p-4 text-left "+(scope===s?"border-blue-500 ring-1 ring-blue-500":"")} key={s} onClick={()=>filter(s)}>{["전체 VRB","CXMS 연결","미연결"][i]}<b className="mt-1 block text-xl">{[rows.length,matched,rows.length-matched][i]}건</b></button>)}</section>
  <p>파트너 집계에 포함된 CXMS 사업을 코드로 대조합니다. 동일 사업의 VRB가 여러 건이면 같은 금액이 반복 표시됩니다. 파트너 귀속과 실적 합계는 변경되지 않습니다.</p>

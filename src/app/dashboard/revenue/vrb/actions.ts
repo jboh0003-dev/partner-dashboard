@@ -3,9 +3,9 @@ import {randomUUID} from "node:crypto";
 import {requireAdmin} from "@/lib/auth/require-admin";
 import {createAdminClient} from "@/lib/supabase/admin";
 import {revalidatePath} from "next/cache";
-import {collect,detail,encrypt,decrypt,valid,Issue,type Config} from "./gateway";
+import {collect,detail,encrypt,decrypt,valid,request,Issue,type Config} from "./gateway";
 import {candidateKey,groupCxmsForVrb,readLinks,vrbCandidates} from "./candidates";
-import {currentReport,partnerDirectory} from "@/lib/cxms/storage";
+import {currentReport,partnerDirectory,applyDecisions} from "@/lib/cxms/storage";
 import {koreaDay} from "@/components/dashboard/revenue-series";
 
 export async function sync(input?:Config|"clear"){
@@ -87,4 +87,56 @@ export async function decideVrb(vrbNo:string,cxmsCode:string,approve:boolean){
  if(updateError)return "저장하지 못했습니다.";
  revalidatePath("/dashboard/revenue/vrb");
  return approve?"연결을 승인했습니다.":"후보를 거절했습니다.";
+}
+
+export async function loadCandidateDetail(vrbNo:string,cxmsCode:string){
+ const auth=await requireAdmin();
+ if(!auth.ok||auth.role!=="admin"||!auth.userId)throw Error("관리자 권한이 필요합니다.");
+ if(typeof vrbNo!=="string"||typeof cxmsCode!=="string")throw Error("잘못된 요청");
+ const id=auth.userId,db=createAdminClient();
+ const [{data:sync,error},{data:cxms,error:cxmsError},directory]=await Promise.all([
+  db.from("partner_vrb_sync").select("records,sealed,attempt_id").eq("owner_id",id).maybeSingle(),
+  db.from("partner_cxms_current").select("saved_by,report,saved_at").eq("singleton",true).maybeSingle(),partnerDirectory()
+ ]);
+ if(error||cxmsError||!sync||!cxms)throw Error("원본 조회 실패");
+ const report= cxms.report as import("@/lib/cxms/model").Snapshot["report"];
+ await applyDecisions(report);
+ const names=new Map(directory.map(d=>[d.id,d.name])),today=koreaDay(new Date());
+ const groups=groupCxmsForVrb(report.rows,names,today);
+ const candidate=vrbCandidates(sync.records.rows||[],groups,readLinks(sync.records)).find(c=>c.vrbNo===vrbNo&&c.cxmsCode===cxmsCode);
+ if(!candidate)throw Error("후보가 변경되었습니다.");
+ const row=(sync.records.rows as import("./gateway").Row[]).find(r=>r.no===vrbNo&&r.code===candidate.vrbCode)!;
+ const group=groups.find(g=>g.code===cxmsCode)!;
+ const {isApprovedOrder}=await import("@/lib/cxms/model");
+ const {isApprovedSale,saleWithinCutoff}=await import("@/lib/cxms/sales-policy");
+ const owner=cxms.saved_by===id;
+ const projectRows=report.rows.filter(r=>r.code===cxmsCode);
+ const toSafe=(r:import("@/lib/cxms/model").Item)=>({
+  ref:r.ref,date:r.date,stage:r.stage,status:r.status||"",type:r.businessType||"",
+  amount:r.amount,partner:names.get(r.id)||"",buyer:r.buyer||"",products:r.products||[],
+  product:r.product??null,goods:r.goods??null,service:r.service??null,maintenance:r.maintenance??null,
+  detail:owner?r.detail??null:null
+ });
+ const orders=projectRows.filter(isApprovedOrder),sales=projectRows.filter(r=>isApprovedSale(r)&&saleWithinCutoff(r,today)&&r.amount!=null);
+ const {data:cache}=await db.from("partner_vrb_checks").select("payload").eq("owner_id",id).gte("slot",0).contains("payload",{results:[{no:vrbNo}]}).limit(50);
+ let v:any=null,pics:any[]=[],source="",notice="";
+ const hit=cache?.filter(x=>x.payload?.attempt===sync.attempt_id).flatMap(x=>x.payload?.results||[]).find((x:any)=>x.no===vrbNo&&x.v?.vrbNo===vrbNo&&x.v?.prjctCd===row.code);
+ if(hit){v=hit.v;pics=hit.pics||[];source="저장된 VRB 상세 검증 기록";}
+ else{
+  try{
+   const c=decrypt(id,sync.sealed);
+   const obj=await request(c.detail,c.detailKey,{subPath:"main/data-by-vrb-no",vrbNo},"상세");
+   if(obj.vrbNo!==vrbNo||obj.prjctCd!==row.code)throw Error("VRB 상세 식별 불일치");
+   v=obj;source="VRB 실시간 상세";
+   const ids=[...new Set<string>([v.biz,v.pfls].flat().map(x=>String(x?.bfrVrbIdntfNo||x?.vrbIdntfNo||"")).filter(Boolean))].slice(0,2);
+   pics=await Promise.all(ids.map(vrbIdntfNo=>request(c.detail,c.detailKey,{subPath:"pic/list",vrbIdntfNo},"담당자").catch(()=>null)));
+  }catch{notice="VRB 상세를 조회하지 못했습니다. 목록 정보만 표시합니다. 상세 확인 후 승인하세요.";}
+ }
+ const str=(x:unknown)=>typeof x==="string"||typeof x==="number"?String(x).trim().slice(0,1600):"";
+ const list=(x:any):any[]=>Array.isArray(x)?x:x&&typeof x==="object"?[x]:[];
+ const meeting=(x:any)=>({date:str(x.vrbYmd),status:str(x.mtgPrgrsSttsNm),progress:str(x.prgstsNm),estimates:list(x.relEstmtSeqList).map(y=>str(y.bsnsNm)).filter(Boolean)});
+ const people=pics.flatMap(p=>list(p?.result?.content)).map(p=>({name:str(p.mberNm),dept:str(p.deptNm),role:str(p.picRoleNm)})).filter(p=>p.name||p.dept||p.role);
+ const uniquePeople=people.filter((p,i)=>people.findIndex(q=>JSON.stringify(q)===JSON.stringify(p))===i);
+ return {vrb:{...row,source,notice,meetings:[...list(v?.biz).map(x=>({kind:"사업",...meeting(x)})),...list(v?.pfls).map(x=>({kind:"비용",...meeting(x)})),...list(v?.pflsPoc).map(x=>({kind:"PoC",...meeting(x)}))],people:uniquePeople},
+  cxms:{...group,savedAt:cxms.saved_at as string,owner,inventory:projectRows.filter(r=>r.type==="영업기회").map(toSafe),orders:orders.slice(0,50).map(toSafe),orderCount:orders.length,sales:sales.slice(0,50).map(toSafe),saleCount:sales.length}};
 }
