@@ -1,4 +1,4 @@
-import {norm,type Item,type VrbLink} from "./model";
+import {norm,isApprovedOrder,type Item,type VrbLink} from "./model";
 import {sumAmounts} from "./amounts";
 import {isApprovedSale} from "./sales-policy";
 
@@ -53,7 +53,7 @@ export function buildProjects(rows:Item[]){
     const p=add(r);p.inventory=r;inventory.set(r.code,p);
   }
   const orderKey=(r:Item)=>JSON.stringify([r.code,r.order]);
-  for(const r of rows)if(r.type==="수주"&&r.order){
+  for(const r of rows)if(isApprovedOrder(r)&&r.order){
     const p=inventory.get(r.code)??projects.get(JSON.stringify([r.id,r.code]))??add(r);
     if(p.vrb===undefined){p.vrb=r.vrb;p.vrbLinks=r.vrbLinks}
     p.orders.push({...r,id:p.id});orders.set(orderKey(r),p);

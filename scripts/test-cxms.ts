@@ -37,8 +37,8 @@ const raw = {
     { prjct_cd: "P3", prjct_nm: "사업3", client_nm: "고객3", ctrct_cmpny_nm: "미등록업체", ex_order_year: "2026", ex_order_qu: "", rcvord_rpblty: "", rcvord_sttus: "" },
   ],
   btndr: [
-    { prjct_cd: "P1", btndr_cd: "O1", btndr_dt: "2026-03-01", client_nm: "알파", amt_total: 500, amt_prd: 300, amt_gds: 100, amt_svc: 50, amt_mnt: 50, inventory_type: "솔루션" },
-    { prjct_cd: "P2", btndr_cd: "O2", btndr_dt: "2026-04-01", client_nm: "베타", amt_total: 200, amt_prd: 200, amt_mnt: 0 },
+    { prjct_cd: "P1", btndr_cd: "O1", cnsl_stts:"결재완료", btndr_dt: "2026-03-01", client_nm: "알파", amt_total: 500, amt_prd: 300, amt_gds: 100, amt_svc: 50, amt_mnt: 50, inventory_type: "솔루션" },
+    { prjct_cd: "P2", btndr_cd: "O2", cnsl_stts:"결재완료", btndr_dt: "2026-04-01", client_nm: "베타", amt_total: 200, amt_prd: 200, amt_mnt: 0 },
   ],
   sales: [
     { prjct_cd: "P1", btndr_cd: "O1", sls_cd: "S1", btndr_sls_rnd: "1", sls_dt: "2026-05-10", client_nm: "알파", issue_stts: "결재완료", amt_total: 400, amt_prd: 250, amt_gds: 80, amt_svc: 30, amt_mnt: 40 },
@@ -185,3 +185,14 @@ eq(publicErrorMessage(new Error("이미 등록된 파트너입니다."), "실패
 eq(publicErrorMessage(new Error('[{"code":"invalid_type"}]'), "실패했습니다."), "실패했습니다.", "zod json masked");
 
 console.log("OK: CXMS tests passed");
+
+const correction=structuredClone(raw);
+correction.btndr.push({...correction.btndr[0],btndr_cd:"DRAFT",cnsl_stts:"임시저장"});
+correction.sales.push({...correction.sales[0],sls_cd:"HOLD",client_nm:"고객1",btndr_cd:"DRAFT"});
+const corrected=parseCXMS(JSON.stringify(correction),directory);
+assert(!corrected.rows.some(r=>r.order==="DRAFT"),"draft order and unconfirmed buyer excluded");
+assert(corrected.review?.some(r=>r.ref==="HOLD / 1"),"held sale survives in review");
+const orderProof=structuredClone(raw);
+orderProof.sales[0].client_nm="고객1";
+const proved=parseCXMS(JSON.stringify(orderProof),directory);
+assert(proved.rows.some(r=>r.saleRef==="S1 / 1"&&r.basis==="확정 수주 계약업체"),"approved order partner confirms attribution");

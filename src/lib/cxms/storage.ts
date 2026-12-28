@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ViewerAuthContext } from "@/lib/auth/require-admin";
-import type { Snapshot, Partner } from "./model";
+import {applyAttributionPolicy,type Snapshot,type Partner} from "./model";
 
 export function canViewRevenue(auth:ViewerAuthContext) {
   const email = auth.user?.email?.trim().toLowerCase() ?? "";
@@ -47,7 +47,9 @@ export async function applyDecisions(report:Snapshot["report"]){
    saved.push(...data);
    if(data.length<500)break;
  }
- return reconcile(report,saved,saved.length?new Set((await partnerDirectory()).map(p=>p.id)):undefined);
+ const directory=await partnerDirectory();
+ applyAttributionPolicy(report,directory);
+ return reconcile(report,saved,new Set(directory.map(p=>p.id)));
 }
 
 export type CxmsHistoryEntry = {

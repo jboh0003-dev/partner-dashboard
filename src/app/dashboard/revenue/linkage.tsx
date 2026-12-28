@@ -39,13 +39,13 @@ export function vrbState(p:Project):{tone:Tone;label:string}{
 // 인벤토리 계약업체·연결 수주로만 붙은 건은 파트너와 실제로 했는지 확인필요.
 const alias=(s:string)=>{let k=norm(s);if(k.startsWith("효성"))k="효성인포메이션시스템";if(k==="정원앤시스")k="정원엔시스";if(k==="엔티에스")k="앤티에스";return k};
 export const saleConfirmed=(s:Item,partner:string)=>
- s.basis==="매출처"||(s.basis??"").startsWith("직접 확인")||(!!partner&&!!s.buyer&&alias(s.buyer)===alias(partner));
+ s.basis==="매출처"||s.basis==="확정 수주 계약업체"||(s.basis??"").startsWith("직접 확인")||(!!partner&&!!s.buyer&&alias(s.buyer)===alias(partner));
 export function partnerState(p:Project,partner:string,sale?:Item):{tone:Tone;label:string}{
  const sales=sale?[sale]:p.sales;
  if(!sales.length)return {tone:"muted",label:"매출 없음 · 파트너 미확정"};
  const need=sales.filter(s=>!saleConfirmed(s,partner)).length;
- if(!need)return {tone:"ok",label:"파트너 확정 · 매출에 있음"};
- return {tone:"warn",label:"파트너 확인필요 · 매출에 없음"+(sales.length>1?" "+need+"건":"")};
+ if(!need)return {tone:"ok",label:sales.some(s=>s.basis==="확정 수주 계약업체")?"파트너 확정 · 결재완료 수주 근거":"파트너 확정 · 매출/직접 확인"};
+ return {tone:"warn",label:"파트너 귀속 확인 필요"+(sales.length>1?" "+need+"건":"")};
 }
 // 조달 확정 신호는 세금계산서 발행 경로가 나라장터인 경우뿐이다. 나머지는 미확인이라 표시하지 않는다.
 export const isG2b=(p:Project,sale?:Item)=>(sale?[sale]:p.sales).some(s=>(s.detail?.invoiceType??"").includes("나라장터"));

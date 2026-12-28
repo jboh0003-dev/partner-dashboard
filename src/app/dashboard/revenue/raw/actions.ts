@@ -13,8 +13,8 @@ export async function readRaw(){
  if(error||!data)return null;
  const owner=data.saved_by===auth.userId;
  const partial=!data.report.review;
- const targets=owner?data.report.rows.filter((r:{type:string})=>r.type==="수주"||r.type==="영업기회").map((r:{id:string;code:string;order?:string;name:string})=>({partner:r.id,key:JSON.stringify([r.id,r.code,r.order||""]),label:[r.code,r.order||"인벤토리",r.name].filter(Boolean).join(" · ")})) as {partner:string;key:string;label:string}[]:[];
  const entries=await applyDecisions(data.report);
+ const targets=owner?data.report.rows.filter((r:{type:string})=>r.type==="수주"||r.type==="영업기회").map((r:{id:string;code:string;order?:string;name:string})=>({partner:r.id,key:JSON.stringify([r.id,r.code,r.order||""]),label:[r.code,r.order||"인벤토리",r.name].filter(Boolean).join(" · ")})) as {partner:string;key:string;label:string}[]:[];
  const lookup=await vrbIndex(auth.userId);
  for(const e of entries)e.vrb=lookup(e.code);
  return {owner,targets,version:String(data.version_id),entries:owner?entries:entries.filter(e=>!!e.original).map(e=>({...e,note:""})),partial,partners:await partnerDirectory()};

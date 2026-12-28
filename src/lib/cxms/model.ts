@@ -65,7 +65,7 @@ export function parseCXMS(raw:string, directory:Partner[]){
    businessType:str(r.product_ctrct_ty),status:str(r.rcvord_sttus),name:str(r.prjct_nm),client:str(r.client_nm),year:yearOf(r.ex_order_year),date:str(r.ex_order_qu),type:"영업기회",stage:str(r.rcvord_rpblty)||str(r.rcvord_sttus),amount:vals.length?vals.reduce((a,b)=>a+b,0):null,cb:amount(r.p_cbiaas)||0,viola:amount(r.p_viola)||0,cmp:amount(r.p_cmp)||0});
  }
  const review:ReviewSale[]=[];
- const orderRefs=new Set(d.btndr.filter(o=>str(o.prjct_cd)&&str(o.btndr_cd)).map(o=>JSON.stringify([str(o.prjct_cd),str(o.btndr_cd)])));
+ const orderRefs=new Set(d.btndr.filter(o=>str(o.cnsl_stts)==="결재완료"&&str(o.prjct_cd)&&str(o.btndr_cd)).map(o=>JSON.stringify([str(o.prjct_cd),str(o.btndr_cd)])));
  const saleRef=(r:RecordRow)=>[str(r.sls_cd),str(r.btndr_sls_rnd)].filter(Boolean).join(" / ");
  function hold(r:RecordRow,reason:string){
    const code=str(r.prjct_cd),p=projects.get(code);
@@ -86,6 +86,7 @@ export function parseCXMS(raw:string, directory:Partner[]){
   const group=new Map<string,RecordRow[]>();
   for(const r of sales?d.sales:d.btndr){
    if(sales&&str(r.issue_stts)!=="결재완료"){skipped.pending++;continue}
+   if(!sales&&str(r.cnsl_stts)!=="결재완료")continue;
    const key=[str(r.prjct_cd),str(r.btndr_cd)];
    if(sales)key.push(str(r.sls_cd),str(r.btndr_sls_rnd)||"0");
    // A missing order reference is allowed for sales. Never coalesce missing sale or project codes.
@@ -113,7 +114,7 @@ export function parseCXMS(raw:string, directory:Partner[]){
      ...(!inventoryPartner&&p&&(p.mber_nm||p.dept_nm)?{owner:str(p.mber_nm),team:str(p.dept_nm)}:{}),
      ...(sales?{memberId:str(r.mber_id),billingMonth:str(r.sls_bln_mm),invoiceType:str(r.txiv_pblcn_type_cd),claimType:str(r.sls_clm_se_vl)}
        :{salesperson:str(r.ord_perf_slmn),organization:str(r.orgnz_nm),entity:str(r.btndr_mnbd_nm),
-         orderClient:r.ord_perf_slmn||r.orgnz_nm||r.btndr_mnbd_nm||r.btndr_ctrct_nm||r.cnsl_cn?str(r.client_nm):""}),
+         orderClient:str(r.client_nm)}),
      contract:str(r.btndr_ctrct_nm),signed:str(r.ctrct_dt),start:str(r.ctrct_sdt),end:str(r.ctrct_edt),
      title:str(r.cnsl_ttl_nm),body:str(r.cnsl_cn),state:str(r.cnsl_stts)};
    rows.push({id,order,code,
@@ -123,7 +124,7 @@ export function parseCXMS(raw:string, directory:Partner[]){
       ...(p&&!inventoryPartner?{products:Object.keys(productLabels).filter(k=>amount(p[k])).map(k=>productLabels[k])}:{})}:{}),
     ...("amt_mnt" in r?{maintenance:amount(r.amt_mnt),goods:amount(r.amt_gds),service:amount(r.amt_svc)}:{}),
     businessType:str(r.inventory_type),name:str(p?.prjct_nm),client:str(p?.client_nm)||str(r.client_nm),year:yearOf(date),date,type:sales?"매출":"수주",
-    stage:sales?"결재완료":"수주 등록",amount:amount(r.amt_total),product:amount(r.amt_prd),ref:[str(r.btndr_cd),sales?[str(r.sls_cd),str(r.btndr_sls_rnd)].filter(Boolean).join(" / "):""].filter(Boolean).join(" · "),cb:0,viola:0,cmp:0});
+    stage:"결재완료",amount:amount(r.amt_total),product:amount(r.amt_prd),ref:[str(r.btndr_cd),sales?[str(r.sls_cd),str(r.btndr_sls_rnd)].filter(Boolean).join(" / "):""].filter(Boolean).join(" · "),cb:0,viola:0,cmp:0});
   }
  }
  if(!rows.length)throw Error("매칭된 파트너가 없습니다.");
@@ -147,7 +148,9 @@ export function parseCXMS(raw:string, directory:Partner[]){
  const checks=[audit("수주",d.btndr,rows.filter(r=>r.type==="수주")),audit("결재완료 매출",approved,rows.filter(r=>r.type==="매출"))];
  if(review.length!==checks[1].excluded||Math.abs(review.reduce((n,r)=>n+(r.amount??0),0)-approved.filter(r=>!accepted.has(r)).reduce((n,r)=>n+(amount(r.amt_total)??0),0))>0.0001)
    throw Error("매출 원장과 확인 대상이 일치하지 않습니다.");
- return {schemaVersion:CXMS_REPORT_SCHEMA_VERSION,rows,review:review as ReviewSale[]|undefined,skipped,time:d.time,inventory:d.invt.length,orders:d.btndr.length,sales:d.sales.length,checks};
+ const report={schemaVersion:CXMS_REPORT_SCHEMA_VERSION,rows,review:review as ReviewSale[]|undefined,skipped,time:d.time,inventory:d.invt.length,orders:d.btndr.length,sales:d.sales.length,checks};
+ applyAttributionPolicy(report,directory);
+ return report;
 }
 
 
@@ -156,3 +159,51 @@ export type Snapshot = {
   savedAt:string;
   report:ReturnType<typeof parseCXMS>;
 };
+
+/** Apply to legacy snapshots before rendering or making manual decisions.
+ * A registered inventory partner alone is not evidence of its revenue.
+ * Preserve excluded sales in the review ledger, never discard their amounts.
+ */
+export const isApprovedOrder=(r:Item)=>r.type==="수주"&&(r.detail?.state?.trim()||r.stage)==="결재완료";
+const partnerKey=(s:string)=>{let k=norm(s);if(k.startsWith("효성"))k="효성인포메이션시스템";if(k==="정원앤시스")k="정원엔시스";if(k==="엔티에스")k="앤티에스";return k};
+export function applyAttributionPolicy(report:{rows:Item[];review?:ReviewSale[];checks?:{type:string;count:number;included:number;excluded:number;inside:number|null;outside:number|null;original:number|null}[]},directory:Partner[]):void{
+ const ids=new Map<string,string>();
+ for(const p of directory){const k=partnerKey(p.name);ids.set(k,ids.has(k)?"":p.id)}
+ const resolve=(s:string|undefined)=>s?ids.get(partnerKey(s)):undefined;
+ const names=new Map(directory.map(p=>[p.id,p.name]));
+ const approved=new Map<string,Item>();
+ const key=(r:Item)=>JSON.stringify([r.code,r.order||""]);
+ const inventories=new Set(report.rows.filter(r=>r.type==="영업기회").map(r=>r.code));
+ const kept:Item[]=[], held:ReviewSale[]=[];
+ for(const r of report.rows)if(isApprovedOrder(r)){
+   approved.set(key(r),r);
+ }
+ for(const r of report.rows){
+   if(r.type==="수주"){
+     if(isApprovedOrder(r))kept.push({...r,stage:"결재완료"});
+     continue;
+   }
+   if(r.type!=="매출"){kept.push(r);continue}
+   const buyer=resolve(r.buyer);
+   const order=r.order?approved.get(key(r)):undefined;
+   const orderPartner=resolve(order?.detail?.orderClient);
+   if(buyer===r.id){kept.push(r);continue}
+   if(buyer===undefined&&orderPartner===r.id){kept.push({...r,basis:"확정 수주 계약업체"});continue}
+   const ref=r.saleRef||r.ref.split(" · ").slice(1).join(" · ")||(!r.order?r.ref:"")||"—";
+   held.push({order:r.order,goods:r.goods,service:r.service,date:r.date,year:r.year,code:r.code,name:r.name,buyer:r.buyer||"",ref,
+     amount:r.amount,product:r.product??null,maintenance:r.maintenance??null,hasInventory:inventories.has(r.code),hasOrder:!!order,
+     reason:"파트너 귀속 확인 필요 · 후보 "+(names.get(r.id)||"미확인")+(buyer?" · 실제 매출처 불일치":" · 확정 수주/매출처 근거 부족")});
+ }
+ report.rows=kept;
+ if(held.length)report.review=[...(report.review??[]),...held];
+ for(const [i,type] of ["수주","매출"].entries()){
+   const audit=report.checks?.[i];if(!audit)continue;
+   const included=kept.filter(r=>r.type===type);
+   audit.included=included.length;audit.excluded=audit.count-included.length;
+   audit.inside=included.some(r=>r.amount!=null)?included.reduce((n,r)=>n+(r.amount??0),0):null;
+   if(audit.original!=null)audit.outside=audit.original-(audit.inside??0);
+   if(i===0)audit.type="수주 원본 (결재완료만 집계)";
+ }
+
+}
+

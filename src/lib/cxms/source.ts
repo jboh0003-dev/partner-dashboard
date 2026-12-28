@@ -9,8 +9,8 @@ export const cxmsFieldGroups = {
     detail: "mber_nm dept_nm".split(" ")
   },
   btndr: {
-    base: "prjct_cd btndr_cd btndr_dt client_nm amt_prd amt_total inventory_type amt_gds amt_svc amt_mnt".split(" "),
-    detail: "btndr_ctrct_nm ctrct_dt ctrct_sdt ctrct_edt cnsl_ttl_nm cnsl_cn cnsl_stts ord_perf_slmn orgnz_nm btndr_mnbd_nm".split(" ")
+    base: "prjct_cd btndr_cd btndr_dt client_nm amt_prd amt_total inventory_type amt_gds amt_svc amt_mnt cnsl_stts".split(" "),
+    detail: "btndr_ctrct_nm ctrct_dt ctrct_sdt ctrct_edt cnsl_ttl_nm cnsl_cn ord_perf_slmn orgnz_nm btndr_mnbd_nm".split(" ")
   },
   sales: {
     base: "prjct_cd btndr_cd sls_cd btndr_sls_rnd sls_dt client_nm issue_stts amt_prd amt_total amt_gds amt_svc amt_mnt".split(" "),
@@ -41,7 +41,7 @@ type Table = keyof typeof fields;
 type Value = string | number | null;
 const required = {
   invt: ["prjct_cd", "ctrct_cmpny_nm", "prjct_nm"],
-  btndr: ["prjct_cd", "btndr_cd", "btndr_dt", "amt_total", "client_nm"],
+  btndr: ["prjct_cd", "btndr_cd", "btndr_dt", "amt_total", "client_nm", "cnsl_stts"],
   sales: ["prjct_cd", "btndr_cd", "sls_cd", "sls_dt", "issue_stts", "amt_total", "client_nm"]
 };
 const titles = {invt:"인벤토리", btndr:"수주", sales:"매출"};
