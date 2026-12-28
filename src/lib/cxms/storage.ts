@@ -18,7 +18,7 @@ export async function partnerDirectory():Promise<Partner[]> {
   return data.map(p=>({id:String(p.id),name:String(p.company_name)}));
 }
 
-export async function currentReport(adminId?:string,forDisplay=false): Promise<Snapshot|null> {
+export async function currentReport(adminId?:string,forDisplay=false,includeOwnerDetails=false): Promise<Snapshot|null> {
   const {data,error}=await createAdminClient().from("partner_cxms_current")
     .select("version_id,saved_at,saved_by,report").eq("singleton",true).maybeSingle();
   if(error) throw Error("cxms_read_failed");
@@ -28,7 +28,7 @@ export async function currentReport(adminId?:string,forDisplay=false): Promise<S
   const owner=!!adminId&&data.saved_by===adminId;
   if(!owner)delete report.review;
   // Only the uploader needs a presence flag. The text is read on explicit project expansion.
-  if(forDisplay||!owner){
+  if((forDisplay&&!includeOwnerDetails)||!owner){
     for(const row of report.rows){
       delete row.hasRecord;
       if(owner&&row.detail&&Object.values(row.detail).some(v=>v?.trim()))row.hasRecord=true;
@@ -91,3 +91,4 @@ export async function archiveCurrentSnapshot():Promise<void> {
     },{onConflict:"version_id",ignoreDuplicates:true});
   } catch { /* history is optional until the migration is applied */ }
 }
+

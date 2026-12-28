@@ -32,7 +32,7 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
     const month=typeof params.month==="string"&&/^20\d{2}-(0[1-9]|1[0-2])$/.test(params.month)?params.month:"";
     const today=koreaDay(new Date());
     // Match the dashboard by default. An explicit month or ledger link can include future entries.
-    const through=requestedCutoff||(params.future==="1"||month||params.view==="projects"?"":today);
+    const through=requestedCutoff||(params.future==="1"||month?"":today);
     const matches=selected&&params.sale&&params.project?snapshot?.report.rows.filter(r=>
       r.id===selected&&r.type==="매출"&&r.code===params.project&&r.ref===params.sale&&(!month||r.date.startsWith(month+"-"))):[];
     const target=matches?.length===1?{key:JSON.stringify([selected,matches[0].code]),ref:matches[0].ref}:undefined;
@@ -44,3 +44,4 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
     </section>;
   }
 }
+

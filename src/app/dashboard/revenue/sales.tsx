@@ -11,7 +11,9 @@ import {ImportButton} from "./import-button";
 import {SaleDetail} from "./sale-detail";
 import {ProjectRecord} from "./project-record";
 import {Period,thisYear} from "./period";
-import {Ledger,csv} from "./ledger";
+import {ExportButton} from "./export-button";
+import {rowKey} from "@/lib/cxms/export-data";
+import {Ledger} from "./ledger";
 import {LinkageBadges,LinkageDetail,cleanPartnerName} from "./linkage";
 
 const box="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm";
@@ -70,11 +72,6 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
  const annual=selected&&year===today.slice(0,4)&&(month||mode!=="전체 매출"||through!==today||term||scope!=="전체")
    ?allProjects.filter(p=>p.id===selected).flatMap(p=>p.sales.filter(s=>s.year===year&&saleWithinCutoff(s,today)&&isCountableSaleValue(s.amount,"전체 매출")).map(item=>({item,value:item.amount})))
    :[];
- function download(){
-   csv([["파트너","사업명","프로젝트 코드","사업 고객사","매출처","매출일","매출 코드 / 회차","등록 제품 (참고)","연결 상태",heading+" (원)"],
-    ...shown.flatMap(g=>g.lines.map(({item:s,value})=>[title(g.p.id),g.p.name,g.p.code,g.p.client,s.buyer,s.date,salesRef(s),mode==="솔루션"?g.label:"",missing(g.p,s)||"연결 완료",value]))],
-    "Partner_Connect_"+heading+"_"+(month||year));
- }
  if(admin&&ledger)return <Ledger snapshot={snapshot} projects={allProjects} names={names} period={ledger==="review"?"전체":year} reviewOnly={ledger==="review"} close={()=>showLedger("")}/>;
  return <main className="min-w-0 space-y-4 pb-12 text-slate-950">
   <header className="flex flex-wrap items-center justify-between gap-3">
@@ -90,7 +87,7 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
    <div className="flex flex-wrap items-center gap-2">
     {admin&&<><Link className={field} href="/dashboard/revenue/vrb">VRB 연동</Link><Link className={field+" bg-blue-50 text-blue-800"} href="/dashboard/revenue/raw">원본 매출 · 연결 관리</Link><button className={field+" flex items-center gap-2"} onClick={()=>showLedger("all")}><BookOpen size={16}/>매출 원장</button>
     <button className={field+" flex items-center gap-2"} aria-expanded={sync} onClick={()=>showSync(!sync)}><RefreshCw size={15}/>갱신</button></>}
-    <button className={field+" flex items-center gap-2"} onClick={download} disabled={!lines.length}><Download size={16}/>CSV</button>
+    <ExportButton version={snapshot.version} year={year} mode={mode} keys={shown.flatMap(g=>g.lines.map(l=>rowKey(g.p,l.item)))}/>
    </div>
   </header>
   {admin&&sync&&<div className="space-y-2"><Setup open/><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white">저장해 둔 CXMS 파일로 갱신<ImportButton snapshot={snapshot}/></div></div>}
@@ -234,3 +231,4 @@ export function Sales({today,target,month,through,period:year,setPeriod,initialC
   </details>
  </main>;
 }
+

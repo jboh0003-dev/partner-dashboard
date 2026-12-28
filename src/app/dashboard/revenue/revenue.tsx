@@ -6,6 +6,9 @@ import {type Item,type Partner,type Snapshot,isLegacyCxmsReport} from "@/lib/cxm
 import {formatAmount,sumAmounts} from "@/lib/cxms/amounts";
 
 import {Period,thisYear} from "./period";
+import {ExportButton} from "./export-button";
+import {rowKey} from "@/lib/cxms/export-data";
+import {saleWithinCutoff,isCountableSaleValue} from "@/lib/cxms/sales-policy";
 import {Sales} from "./sales";
 import {ProjectRecord} from "./project-record";
 import {Setup} from "./pc-sync";
@@ -57,16 +60,16 @@ export default function Revenue({today,admin,directory,snapshot,selected,initial
    <nav className="flex gap-5 border-b text-sm font-semibold" aria-label="분석 화면">
     {["매출분석","사업 추적"].map((title,i)=><button key={title} className={"border-b-2 px-1 pb-3 "+(tracker===!!i?"border-slate-950 text-slate-950":"border-transparent text-slate-500")} aria-pressed={tracker===!!i} onClick={()=>{if(tracker!==!!i)changeView(!!i)}}>{title}</button>)}
    </nav>
-   {tracker?<SavedRevenue period={period} setPeriod={changePeriod} initialCategory={tracking?initialCategory:"전체"} directory={directory} admin={admin} snapshot={snapshot} selected={picked} onPick={pick}/>:
+   {tracker?<SavedRevenue through={cutoff} period={period} setPeriod={changePeriod} initialCategory={tracking?initialCategory:"전체"} directory={directory} admin={admin} snapshot={snapshot} selected={picked} onPick={pick}/>:
     <Sales today={today} target={target} month={saleMonth} through={cutoff} period={period} setPeriod={changePeriod} initialCategory={tracking?"전체 매출":initialCategory} directory={directory} admin={admin} snapshot={snapshot} selected={picked} pick={pick}/>}
  </div>;
 }
 
-function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,period:fy,setPeriod:year}:Props & {snapshot:Snapshot;onPick:(s:string)=>void}){
+function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,period:fy,setPeriod:year,through}:Props & {snapshot:Snapshot;onPick:(s:string)=>void}){
  const report=snapshot.report;
  const [focus,setFocus]=useState("");
  const [partner,pick]=useState(selected),[term,query]=useState(""),[type,choose]=useState("영업기회"),[product,setProduct]=useState("전체"),[expand,more]=useState(false);
- const [scope,setScope]=useState("인벤토리 기준"),[category,setCategory]=useState(initialCategory??"전체");
+ const [scope,setScope]=useState("전체 실적"),[category,setCategory]=useState(initialCategory??"전체");
  const current=directory.find(p=>p.id===partner);
  const byId=useMemo(()=>new Map(directory.map(p=>[p.id,p.name])),[directory]);
  const all=useMemo(()=>buildProjects(report.rows),[report.rows]);
@@ -79,7 +82,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
     selectedProjects.map(p=>({...p,inventory:p.inventory?.year===fy?p.inventory:undefined,
       orders:p.orders.filter(o=>o.year===fy),sales:p.sales.filter(r=>r.year===fy)}))
       .filter(p=>p.inventory||p.orders.length||p.sales.length);
- const shown=period.filter(p=>category==="전체"||p.category===category);
+ const shown=period.filter(p=>category==="전체"||p.category===category).map(p=>({...p,sales:p.sales.filter(s=>(!through||saleWithinCutoff(s,through))&&isCountableSaleValue(s.amount,"전체 매출"))})).filter(p=>p.inventory||p.orders.length||p.sales.length);
  const rows=shown.flatMap(p=>[...(p.inventory?[p.inventory]:[]),...p.orders,...p.sales]);
  
  const categoryOf=new Map(shown.map(p=>[p.key,p.category]));
@@ -103,7 +106,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
    else url.searchParams.delete("business");
    window.history.replaceState(null,"",url.pathname+url.search+url.hash);
  }
- function reset(){setFocus("");year(thisYear());applyCategory("전체");setScope("인벤토리 기준");query("");setProduct("전체");more(false)}
+ function reset(){setFocus("");year(thisYear());applyCategory("전체");setScope("전체 실적");query("");setProduct("전체");more(false)}
  function select(id:string){onPick(id);setFocus("");pick(id);query("");more(false)}
  function change(t:string){setFocus("");choose(t);setProduct("전체");more(false)}
  function tabs(options:string[],value:string,update:(v:string)=>void){
@@ -129,7 +132,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
  <svg aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 opacity-30" viewBox="0 0 600 220" preserveAspectRatio="none">{Array.from({length:42},(_,i)=><path key={i} d={`M0 ${230+i*3} C240 ${210-i*5} 270 ${-130+i*9} 430 ${65+i*4} S630 ${200-i*7} 730 -10`} stroke="white" fill="none"/>)}</svg>
  <div className="relative flex flex-wrap items-center justify-between gap-4"><h1 className="text-2xl font-bold tracking-tight">{current?current.name+" · 사업 이력":"파트너 사업 추적"}</h1>
  <div className="flex flex-wrap gap-2">{current&&<Link href={"/dashboard/partners/"+current.id} className={btn+" border-white/40"}>파트너 상세</Link>}
- {admin&&<ImportButton snapshot={snapshot}/>}</div></div>
+ <ExportButton version={snapshot.version} year={fy} keys={shown.flatMap(p=>[...(p.inventory?[p.inventory]:[]),...p.orders,...p.sales].map(r=>rowKey(p,r)))}/>{admin&&<ImportButton snapshot={snapshot}/>}</div></div>
  <div className="relative mt-3 flex max-w-3xl flex-wrap gap-2">
  <select aria-label="파트너 선택" className="max-w-full rounded-xl bg-white px-3 py-3 text-sm text-black sm:w-56" value={partner} onChange={e=>select(e.target.value)}><option value="">전체 파트너</option>{directory.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
  <label className="flex min-w-48 flex-1 items-center gap-2 rounded-xl bg-white px-4 text-slate-500"><Search size={18}/><input className="min-w-0 flex-1 bg-transparent py-3 text-sm text-black outline-none" type="search" placeholder="파트너명, 고객사, 사업명, 프로젝트코드" value={term} onChange={e=>{query(e.target.value);setFocus("");more(false)}}/></label></div>
@@ -197,3 +200,4 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
  </details>}
 </main>;
 }
+
