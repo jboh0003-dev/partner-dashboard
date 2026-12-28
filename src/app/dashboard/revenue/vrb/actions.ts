@@ -138,5 +138,5 @@ export async function loadCandidateDetail(vrbNo:string,cxmsCode:string){
  const people=pics.flatMap(p=>list(p?.result?.content)).map(p=>({name:str(p.mberNm),dept:str(p.deptNm),role:str(p.picRoleNm)})).filter(p=>p.name||p.dept||p.role);
  const uniquePeople=people.filter((p,i)=>people.findIndex(q=>JSON.stringify(q)===JSON.stringify(p))===i);
  return {vrb:{...row,source,notice,meetings:[...list(v?.biz).map(x=>({kind:"사업",...meeting(x)})),...list(v?.pfls).map(x=>({kind:"비용",...meeting(x)})),...list(v?.pflsPoc).map(x=>({kind:"PoC",...meeting(x)}))],people:uniquePeople},
-  cxms:{...group,savedAt:cxms.saved_at as string,owner,inventory:projectRows.filter(r=>r.type==="영업기회").map(toSafe),orders:orders.slice(0,50).map(toSafe),orderCount:orders.length,sales:sales.slice(0,50).map(toSafe),saleCount:sales.length}};
+  cxms:{...group,savedAt:cxms.saved_at as string,owner,inventory:projectRows.filter(r=>r.type==="영업기회").map(toSafe),orders:orders.slice(0,50).map(toSafe),orderCount:orders.length,saleRows:sales.slice(0,50).map(toSafe),saleCount:sales.length}};
 }

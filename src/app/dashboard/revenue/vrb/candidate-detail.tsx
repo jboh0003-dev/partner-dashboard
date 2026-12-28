@@ -46,7 +46,7 @@ export function CandidateDetail({vrbNo,cxmsCode}:{vrbNo:string;cxmsCode:string})
      </div>):<p>집계된 결재완료 수주 없음</p>}
      {data.cxms.orderCount>50&&<p>최근 저장 순서 50건만 표시됩니다.</p>}
      <h4 className="mt-4 font-bold">집계 매출 · {data.cxms.saleCount}건</h4>
-     {data.cxms.sales.length?<div className="mt-2 max-h-80 overflow-auto rounded-lg border bg-white"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-slate-100"><tr>{["매출 품의","매출처","매출일","금액"].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{data.cxms.sales.map((r,i)=><tr key={i} className="border-t"><td className="p-2">{r.ref}</td><td className="p-2">{r.buyer||"미확인"}</td><td className="p-2">{r.date}</td><td className="p-2 text-right tabular-nums">{won(r.amount)}</td></tr>)}</tbody></table></div>:<p>집계된 결재완료 매출 없음</p>}
+     {data.cxms.saleRows.length?<div className="mt-2 max-h-80 overflow-auto rounded-lg border bg-white"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-slate-100"><tr>{["매출 품의","매출처","매출일","금액"].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{data.cxms.saleRows.map((r,i)=><tr key={i} className="border-t"><td className="p-2">{r.ref}</td><td className="p-2">{r.buyer||"미확인"}</td><td className="p-2">{r.date}</td><td className="p-2 text-right tabular-nums">{won(r.amount)}</td></tr>)}</tbody></table></div>:<p>집계된 결재완료 매출 없음</p>}
      {data.cxms.saleCount>50&&<p>저장 순서 50건만 표시됩니다.</p>}
     </section>
    </div></>}
