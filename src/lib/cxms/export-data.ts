@@ -2,7 +2,8 @@ import type {Item,ReviewSale} from "./model";
 import type {Project} from "./projects";
 import {products,salesRef} from "./sales-data";
 export type Cell=string|number|null|undefined;
-export const rowKey=(p:Project,r:Item)=>JSON.stringify([p.id,p.code,r.type,r.ref,r.order??"",r.date]);
+export const rowKey=(p:Pick<Project,"id"|"code">,r:Item)=>JSON.stringify([p.id,p.code,r.type,r.ref,r.order??"",r.date]);
+export const reviewKey=(r:ReviewSale,i:number)=>JSON.stringify(["review",i,r.code,r.ref,r.date,r.buyer]);
 export const projectRows=(p:Project)=>[...(p.inventory?[p.inventory]:[]),...p.orders,...p.sales];
 export const headers=["파트너","프로젝트 코드","사업명","고객사","사업 분류","사업 유형","자료 구분","집계 상태","파트너 매칭 근거","연도","일자","수주 코드","매출 코드 / 회차","원본 코드","매출처","상태","인벤토리 연결","인벤토리 확도","예상 제품금액(원)","수주 연결","VRB 상태","VRB 번호","사업 VRB","비용 VRB","제품명(등록 기준)","전체 금액(원)","제품금액(원)","유지보수(원)","상품·장비(원)","용역·서비스(원)","CONTRABASS(원)","VIOLA(원)","CMP(원)","인벤토리 영업부서","인벤토리 영업대표","수주 영업부서","수주 영업대표","수주 주체","계약명","계약일","시작일","종료일","품의 제목","품의 상태","품의 내용","금액·제외 사유"];
 function plain(s?:string){return s?.replace(/<br\s*\/?>|<\/(?:p|div|tr|li)>/gi,"\n").replace(/<[^>]*>/g,"").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").trim()??""}

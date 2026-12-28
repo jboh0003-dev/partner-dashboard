@@ -1,3 +1,5 @@
+import {ExportButton} from "./export-button";
+import {rowKey,reviewKey} from "@/lib/cxms/export-data";
 import Link from "next/link";
 import {useState} from "react";
 import {ChevronLeft,Download,Search} from "lucide-react";
@@ -16,18 +18,18 @@ export function csv(rows:(string|number|null|undefined)[][],filename:string){
  link.download=filename+".csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
 }
 
-type Entry=ReviewSale & {partner:string;href?:string};
+type Entry=ReviewSale & {partner:string;href?:string;exportKey:string};
 export function Ledger({snapshot,projects,names,period,reviewOnly=false,close}:{reviewOnly?:boolean;snapshot:Snapshot;projects:Project[];names:Map<string,string>;period:string;close:()=>void}){
  const {review,checks}=snapshot.report;
  const audit=checks[1];
  const [year,change]=useState(period),[scope,setScope]=useState(reviewOnly?"파트너 집계 외":"전체"),[search,query]=useState(""),[limit,more]=useState(50);
  const entries:Entry[]=projects.flatMap(p=>p.sales.map(s=>({
-    href:"/dashboard/revenue?"+new URLSearchParams({business:"all",partner:p.id,project:p.code,month:s.date.slice(0,7),sale:s.ref}),
+    exportKey:rowKey(p,s),href:"/dashboard/revenue?"+new URLSearchParams({business:"all",partner:p.id,project:p.code,month:s.date.slice(0,7),sale:s.ref}),
     date:s.date,year:s.year,code:p.code,name:p.name,buyer:s.buyer||"",ref:salesRef(s),
     vrb:p.vrb,reason:"",amount:s.amount,product:s.product??null,maintenance:s.maintenance??null,hasInventory:!!p.inventory,
     hasOrder:!!s.order&&p.orders.some(o=>o.order===s.order),partner:names.get(p.id)||"기존 파트너"
  })));
- for(const r of review??[])entries.push({...r,partner:""});
+ for(const [i,r] of (review??[]).entries())entries.push({...r,partner:"",exportKey:reviewKey(r,i)});
  const years=[...new Set(entries.map(e=>e.year))];
  const q=norm(search);
  const base=entries.filter(e=>(year==="전체"||year===e.year)&&(!q||[e.code,e.name,e.buyer,e.ref,e.partner,e.reason].some(x=>norm(x).includes(q))));
@@ -37,10 +39,6 @@ export function Ledger({snapshot,projects,names,period,reviewOnly=false,close}:{
  };
  const shown=base.filter(filters[scope]).sort((a,b)=>b.date.localeCompare(a.date));
  const status=(e:Entry)=>[e.hasOrder?"":"수주",e.vrb===""?"VRB":""].filter(Boolean).join("·");
- function download(){
-  csv([["매출일","매출코드 / 회차","사업명","코드","매출처","파트너","미연결 항목","집계 구분","매출액(원)","제품(원)","유지보수(원)"],
-   ...shown.map(e=>[e.date,e.ref,e.name,e.code,e.buyer,e.partner,status(e),e.reason||"파트너 집계",e.amount,e.product,e.maintenance])],"CXMS_결재완료_원장_"+year);
- }
  return <main className="space-y-4 pb-12 text-slate-950">
    <div className="flex flex-wrap items-center justify-between gap-2">
      <button className="flex items-center gap-2 text-xl font-bold" onClick={close}><ChevronLeft size={21}/> 매출 원장</button>
@@ -60,7 +58,7 @@ export function Ledger({snapshot,projects,names,period,reviewOnly=false,close}:{
    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
     <div className="flex flex-wrap items-center justify-between gap-2 p-4">
       <label className={field+" flex min-w-0 flex-1 items-center gap-2"}><Search size={16}/><input aria-label="원장 검색" className="min-w-0 flex-1 bg-transparent outline-none" type="search" placeholder="매출처, 파트너, 사업명, 코드, 제외 사유" value={search} onChange={e=>{query(e.target.value);more(50)}}/></label>
-      <button className={field+" flex items-center gap-2"} onClick={download} disabled={!shown.length}><Download size={16}/>원장 CSV</button>
+      <ExportButton version={snapshot.version} year={year} keys={shown.map(e=>e.exportKey)} label="원장 내보내기"/>
     </div>
     <div className="flex flex-wrap gap-1 px-4 pb-3">{Object.entries(filters).map(([name,test])=>
       <button className={"rounded-lg px-3 py-2 text-sm font-semibold "+(scope===name?"bg-slate-950 text-white":"bg-slate-100 text-slate-700")} aria-pressed={scope===name} key={name} onClick={()=>{setScope(name);more(50)}}>{name} {name==="파트너 집계 외"&&!review&&audit.excluded?"상세 미수집":fmt(base.filter(test).length)}</button>)}</div>
@@ -83,3 +81,4 @@ export function Ledger({snapshot,projects,names,period,reviewOnly=false,close}:{
    <Setup/>
  </main>;
 }
+

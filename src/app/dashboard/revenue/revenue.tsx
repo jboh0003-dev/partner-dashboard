@@ -122,11 +122,6 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
  <span className="h-2 flex-1 overflow-hidden rounded bg-slate-100"><span className="block h-full rounded bg-slate-800" style={{width:Math.abs(g.value||0)/max*100+"%"}}/></span>
  <span className="text-xs text-slate-500">{g.count}건{g.missing>0&&<small className="block text-amber-800">미입력 {g.missing}</small>}</span><strong className="min-w-16 text-right">{money(g.value)}</strong></button>})}</div>
  }
- function download(){
- const data=[["파트너","사업 구분","유형","프로젝트코드","사업명","고객사","기준연도","분기 또는 일자","상태","코드","금액("+unit+")","제품 필터","유지보수 금액","금액 상태"],...items.map(r=>[byId.get(r.id),categoryOf.get(JSON.stringify([r.id,r.code])),r.type,r.code,r.name,r.client,r.year,r.date,r.stage,r.ref,r.amount,product,r.maintenance,r.amount===null?"미입력":"확인"])];
- const csv=data.map(row=>row.map(v=>{const s=String(v??"");return '"'+(typeof v==="string"&&/^\s*[=+@-]/.test(s)?"'":"")+s.replace(/"/g,'""')+'"'}).join(",")).join("\r\n");
- const link=document.createElement("a");link.href=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));link.download="Partner_Connect_"+scope+"_"+category+"_"+type+".csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
- }
  return <main className="space-y-5 pb-12 text-slate-950">
  <section className="relative overflow-hidden rounded-2xl bg-[#151619] px-6 py-4 text-white">
  <svg aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 opacity-30" viewBox="0 0 600 220" preserveAspectRatio="none">{Array.from({length:42},(_,i)=><path key={i} d={`M0 ${230+i*3} C240 ${210-i*5} 270 ${-130+i*9} 430 ${65+i*4} S630 ${200-i*7} 730 -10`} stroke="white" fill="none"/>)}</svg>
@@ -176,7 +171,7 @@ function SavedRevenue({admin,directory,snapshot,selected,initialCategory,onPick,
  </div>
  <div className="grid gap-4 xl:grid-cols-2"><section className={box}><h3 className="font-bold">{partner?"고객사":"파트너"}별 금액 순위 · {ranked.length}곳</h3>{bars(ranked)}</section>
  <section className={box}><h3 className="font-bold">{type==="영업기회"?"예상 수주 분기별 금액":"월별 "+type+"금액"}</h3>{bars(timeline,true)}</section></div>
- <section className={box}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">{product==="전체"?"":product+" "}{type} 이력 · {items.length}건</h3><button className={btn} disabled={!items.length} onClick={download}>CSV 저장</button></div>
+ <section className={box}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">{product==="전체"?"":product+" "}{type} 이력 · {items.length}건</h3><ExportButton version={snapshot.version} year={fy} keys={items.map(r=>rowKey(r,r))} label="이력 내보내기"/></div>
  {focus&&<div className="mt-4 rounded-xl bg-slate-100 p-4 text-base leading-7">
  <div className="flex flex-wrap items-center justify-between gap-2"><strong>사업 이력 · {focus}</strong>
  <div className="flex gap-1.5">{(()=>{const codes=[...new Set(items.map(x=>x.code))],i=codes.indexOf(focus);return <>

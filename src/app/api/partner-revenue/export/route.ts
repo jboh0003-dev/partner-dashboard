@@ -2,7 +2,7 @@ import {getCachedViewerAuthContext} from "@/lib/auth/require-admin";
 import {canViewRevenue,currentReport,partnerDirectory} from "@/lib/cxms/storage";
 import {vrbLookup} from "@/lib/cxms/vrb-index";
 import {buildProjects} from "@/lib/cxms/projects";
-import {headers,rowKey,projectRows,exportRow,excludedRow,type Cell} from "@/lib/cxms/export-data";
+import {headers,rowKey,reviewKey,projectRows,exportRow,excludedRow,type Cell} from "@/lib/cxms/export-data";
 import ExcelJS from "exceljs";
 
 export const dynamic="force-dynamic";
@@ -40,8 +40,8 @@ export async function POST(req:Request){
   const orders=rows.filter(r=>r.type==="수주"),sales=rows.filter(r=>r.type==="매출");
   summary.push([names.get(p.id),p.code,p.name,p.client,p.category,p.inventory?.stage,p.inventory?.amount,p.orders.length,p.noOrder?"수주 없음":"",orders.length,sum(orders.map(r=>r.amount)),sales.length,sum(sales.map(r=>r.amount)),sum(sales.map(r=>r.product)),sum(sales.map(r=>r.maintenance)),p.vrb===undefined?"미조회":p.vrb?"연결":"미연결",p.vrb,sum(sales.map(selectedValue))]);
  }
- if(scope!=="current")for(const r of snapshot.report.review??[])if(scope==="all"||r.year===year)review.push(excludedRow(r));
- if(scope==="current"&&data.length!==wanted.size)return new Response("화면과 최신 자료의 선택 행이 다릅니다. 새로고침 후 다시 다운로드하세요.",{status:409});
+ for(const [i,r] of (snapshot.report.review??[]).entries())if(scope==="all"||scope==="year"&&r.year===year||scope==="current"&&wanted.has(reviewKey(r,i)))review.push(excludedRow(r));
+ if(scope==="current"&&data.length+review.length!==wanted.size)return new Response("화면과 최신 자료의 선택 행이 다릅니다. 새로고침 후 다시 다운로드하세요.",{status:409});
  const filename="Partner_Connect_"+(scope==="all"?"all":scope==="year"?year:"filtered")+"."+format;
  const responseHeaders={"Content-Disposition":'attachment; filename="'+filename+'"',"Cache-Control":"private, no-store"};
  if(format==="csv")return new Response(csv([allHeaders,...data,...review.map(r=>[...r,null,null])]),{headers:{...responseHeaders,"Content-Type":"text/csv; charset=utf-8"}});
