@@ -50,6 +50,9 @@ export function PartnerOrganizationAdminPanel({
     [inactiveContacts]
   );
 
+  const retiredContacts = sortedInactiveContacts.filter((contact) => /(?:^|\n)\s*퇴사(?:\s|$|[(:·])/.test(contact.memo ?? ""));
+  const otherInactiveContacts = sortedInactiveContacts.filter((contact) => !retiredContacts.includes(contact));
+
   const contractContactCount = sortedContacts.filter((contact) => contact.is_contract_contact).length;
 
   function openCreate() {
@@ -89,7 +92,7 @@ export function PartnerOrganizationAdminPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <p className="text-xs text-slate-500">현재 인력/담당자 {sortedContacts.length}명</p>
-          {inactiveContacts.length > 0 ? (
+          {otherInactiveContacts.length > 0 ? (
             <label className="flex items-center gap-2 text-xs text-slate-600">
               <input
                 type="checkbox"
@@ -97,7 +100,7 @@ export function PartnerOrganizationAdminPanel({
                 onChange={(event) => setShowInactive(event.target.checked)}
                 className="rounded border-slate-300"
               />
-              과거 담당자/비활성 인력 보기 ({inactiveContacts.length}명)
+              과거 담당자/비활성 인력 보기 ({otherInactiveContacts.length}명)
             </label>
           ) : null}
         </div>
@@ -136,11 +139,18 @@ export function PartnerOrganizationAdminPanel({
         />
       )}
 
-      {showInactive && inactiveContacts.length > 0 ? (
+      {retiredContacts.length > 0 ? (
+        <div className="space-y-2 pt-2">
+          <p className="text-sm font-semibold text-slate-700">퇴사 인력 ({retiredContacts.length}명)</p>
+          <ContactTable contacts={retiredContacts} onEdit={openEdit} onDelete={handleDelete} isPending={isPending} inactive retired />
+        </div>
+      ) : null}
+
+      {showInactive && otherInactiveContacts.length > 0 ? (
         <div className="space-y-2 pt-2">
           <p className="text-sm font-semibold text-slate-700">과거 담당자 / 비활성 인력</p>
           <ContactTable
-            contacts={sortedInactiveContacts}
+            contacts={otherInactiveContacts}
             onEdit={openEdit}
             onDelete={handleDelete}
             isPending={isPending}
@@ -178,13 +188,15 @@ function ContactTable({
   onEdit,
   onDelete,
   isPending,
-  inactive = false
+  inactive = false,
+  retired = false
 }: {
   contacts: PartnerContact[];
   onEdit: (contact: PartnerContact) => void;
   onDelete: (contact: PartnerContact) => void;
   isPending: boolean;
   inactive?: boolean;
+  retired?: boolean;
 }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200">
@@ -213,11 +225,15 @@ function ContactTable({
                     {contact.role_raw ?? getContactAssignmentLabel(contact) ?? "-"}
                   </p>
                   {inactive ? (
-                    <p className="text-xs text-slate-400">비활성 — 메일 발송 대상 제외</p>
+                    <p className="text-xs text-slate-400">{retired ? "퇴사" : "비활성"} — 메일 발송 대상 제외</p>
                   ) : null}
                 </div>
               </td>
-              <td className="px-4 py-2.5 text-sm font-medium">{contact.name}</td>
+              <td className="px-4 py-2.5 text-sm font-medium">
+                {contact.name}
+                {retired ? <span className="ml-2 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">퇴사</span> : null}
+                {retired && contact.memo ? <p className="mt-1 text-xs font-normal text-slate-500">{contact.memo}</p> : null}
+              </td>
               <td className="px-4 py-2.5 text-sm">
                 {[contact.department, contact.position].filter(Boolean).join(" / ") || "-"}
               </td>
