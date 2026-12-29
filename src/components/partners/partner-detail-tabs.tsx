@@ -316,9 +316,13 @@ function OrganizationViewerTab({
     () => mergePartnerOrganizationContacts(contacts),
     [contacts]
   );
-  const inactiveMerged = useMemo(
-    () => mergePartnerOrganizationContacts(inactiveContacts).merged,
+  const retiredContacts = useMemo(
+    () => inactiveContacts.filter((contact) => /(?:^|\n)\s*퇴사(?:\s|$|[(:·])/.test(contact.memo ?? "")),
     [inactiveContacts]
+  );
+  const inactiveMerged = useMemo(
+    () => mergePartnerOrganizationContacts(inactiveContacts.filter((contact) => !retiredContacts.includes(contact))).merged,
+    [inactiveContacts, retiredContacts]
   );
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
@@ -353,7 +357,7 @@ function OrganizationViewerTab({
         현재 인력 {merged.length}명
         {raw_count !== merged.length ? ` · 원본 ${raw_count}건` : ""}
       </p>
-      {inactiveContacts.length > 0 ? (
+      {inactiveMerged.length > 0 ? (
         <label className="flex items-center gap-2 text-xs text-slate-600">
           <input
             type="checkbox"
@@ -456,6 +460,23 @@ function OrganizationViewerTab({
         </table>
       </div>
 
+      {retiredContacts.length > 0 ? (
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <p className="text-sm font-semibold text-slate-700">퇴사 인력 ({retiredContacts.length}명)</p>
+          <ul className="divide-y divide-slate-200 text-sm">
+            {retiredContacts.map((contact) => (
+              <li key={contact.id} className="py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-800">{contact.name}</span>
+                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">퇴사</span>
+                  <span className="text-slate-500">{[contact.department, contact.position].filter(Boolean).join(" / ")}</span>
+                </div>
+                {contact.memo ? <p className="mt-1 text-xs text-slate-500">{contact.memo}</p> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {showInactive && inactiveMerged.length > 0 ? (
         <div className="space-y-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-4">
           <p className="text-sm font-semibold text-slate-700">과거 담당자 / 비활성 인력</p>
