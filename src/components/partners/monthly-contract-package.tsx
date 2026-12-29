@@ -121,7 +121,12 @@ export function MonthlyContractPackage() {
       setProgress("ZIP 압축 중…");
       const archive=await zip.generateAsync({type:"blob",compression:"STORE"});
       const url=URL.createObjectURL(archive), a=document.createElement("a");
-      a.href=url;a.download=month+"_"+(mode==="application"?"파트너신청서":"파트너계약서")+"("+chosen.length+"개사).zip";
+      const [year, monthNumber] = month.split("-").map(Number);
+      const quarter = Math.ceil(monthNumber / 3);
+      a.href=url;
+      a.download=mode==="application"
+        ? `${year}년 ${quarter}분기(${monthNumber}월) 파트너 신청서.zip`
+        : `${year}년${quarter}분기(${monthNumber}월)파트너계약서.zip`;
       document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
       setProgress(chosen.length+"개사 · "+total+"개 파일 ZIP 다운로드 요청 완료");
     }catch(e){setError(e instanceof Error?e.message:"ZIP 생성 실패");setProgress("");}
