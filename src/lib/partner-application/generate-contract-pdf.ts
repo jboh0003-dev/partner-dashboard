@@ -11,8 +11,25 @@ async function fitCoverForPdf(docx: Buffer) {
   const xml = await archive.file(part)!.async("string");
   const pageBreak = xml.indexOf('<w:br w:type="page"');
   if (pageBreak < 0) return docx;
+  // The two contracting parties must share a single centered cover line.
+  // Use a conservative glyph-width budget within the template's page margins.
+  // Only this paragraph is resized; the title, dates and body stay unchanged.
+  const fitPartyLine = (paragraph: string) => {
+    const visible = [...paragraph.matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g)]
+      .map(match => match[1]).join("")
+      .replace(/&amp;|&lt;|&gt;|&quot;|&apos;/g, "X");
+    if (!/오케스트로\s*주식회사\s+\S/.test(visible)) return paragraph;
+    const units = [...visible.trim()].reduce((sum, char) =>
+      sum + (/\s/u.test(char) ? 0.42 : /^[\x20-\x7e]$/.test(char) ? 0.8 : 1.08), 0);
+    // A4 template text width is about 487 pt; 420 pt leaves a safety margin.
+    const halfPoints = Math.max(2, Math.min(52, Math.floor(840 / Math.max(units, 1))));
+    return paragraph.replace(/<w:sz(?:Cs)?\b[^>]*\/>/g, tag =>
+      tag.replace(/w:val="\d+"/, `w:val="${halfPoints}"`));
+  };
   // Word's empty cover spacer paragraphs expand with the PDF renderer's font metrics.
   const cover = xml.slice(0, pageBreak).replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, paragraph => {
+    const fitted = fitPartyLine(paragraph);
+    if (fitted !== paragraph) return fitted;
     const spacerStyle = /<w:pStyle w:val="a0"\s*\/>/;
     if (!spacerStyle.test(paragraph) ||
         /<w:(?:r|t|drawing|pict|br|sectPr)\b/.test(paragraph)) return paragraph;
