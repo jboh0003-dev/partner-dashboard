@@ -36,6 +36,7 @@ import { PartnerDocumentsUploadSection } from "@/components/upload/partner-docum
 import { PartnerApplicationUploadSection } from "@/components/upload/partner-application-upload-section";
 import { PartnerOnboardingPackageUploadSection } from "@/components/upload/partner-onboarding-package-upload-section";
 import { TrainingRegistrationsUploadSection } from "@/components/upload/training-registrations-upload-section";
+import { MonthlyTrainingAttendanceUpload } from "@/components/upload/monthly-training-attendance-upload";
 import { PartnerDuplicatesPanel } from "@/components/upload/partner-duplicates-panel";
 import { ImportJobsPanel } from "@/components/upload/import-jobs-panel";
 import { PARTNER_MASTER_ACTION_LABEL } from "@/lib/imports/partner-master";
@@ -297,14 +298,13 @@ const UPLOAD_TYPES: UploadTypeMeta[] = [
   },
   {
     key: "training_attendance_detail",
-    menuTitle: "정기교육 참석자 업로드",
-    menuHint: "특정 정기교육 회차의 실제 참석자 반영",
-    workTitle: "정기교육 참석자 업로드",
-    workDescription: "특정 정기교육 회차의 실제 참석자를 반영합니다.",
-    sourceFile: "2026 오케스트로 정기교육 관리시트.xlsx",
-    order: 5,
-    mode: "active",
-    showInMenu: false
+    menuTitle: "실제 교육 참석",
+    menuHint: "월별 관리시트 참석자만 등록",
+    workTitle: "실제 교육 참석 이력 업로드",
+    workDescription: "월별 관리시트의 참석 표시만 읽고 기존 기록과 대조합니다.",
+    sourceFile: "오케스트로 정기교육 관리시트.xlsx",
+    order: 4,
+    mode: "active"
   },
   {
     key: "partner_equipment",
@@ -1205,6 +1205,8 @@ export default function UploadPage() {
           <div className="mt-5">
             <TrainingRegistrationsUploadSection />
           </div>
+        ) : selectedType === "training_attendance_detail" ? (
+          <div className="mt-5"><MonthlyTrainingAttendanceUpload /></div>
         ) : selectedType === "partner_onboarding_package" ? (
           <div className="mt-5">
             <PartnerOnboardingPackageUploadSection />
