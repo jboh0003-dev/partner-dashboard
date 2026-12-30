@@ -1134,7 +1134,7 @@ export default function UploadPage() {
     <>
       <PageHeader
         title="데이터 업로드"
-        description="위에서 업로드 종류를 선택한 뒤, 아래 작업 영역에서 파일을 올리고 저장합니다."
+        description="업무를 선택하고 파일을 등록합니다."
       />
 
       <UploadTypeSelector selectedType={selectedType} onChange={setSelectedType} />
@@ -1602,6 +1602,34 @@ export default function UploadPage() {
   );
 }
 
+const UPLOAD_GROUPS: { label: string; defaultType: UploadType; types: UploadType[]; options?: {value: UploadType; label: string}[] }[] = [
+  {
+    label: "파트너 정보",
+    defaultType: "partner_master",
+    types: ["partner_master", "partner_contacts"],
+    options: [
+      {value: "partner_master", label: "회사·계약 정보"},
+      {value: "partner_contacts", label: "인력·담당자"}
+    ]
+  },
+  {
+    label: "교육",
+    defaultType: "training_attendance_detail",
+    types: ["training_attendance_detail", "training_registrations", "partner_training_summary"],
+    options: [
+      {value: "training_attendance_detail", label: "실제 참석 등록"},
+      {value: "training_registrations", label: "신청자 명단 (MS Forms)"},
+      {value: "partner_training_summary", label: "기존 교육 이력 일괄 반영"}
+    ]
+  },
+  {label: "장비", defaultType: "partner_equipment", types: ["partner_equipment"]},
+  {
+    label: "파트너 자료",
+    defaultType: "partner_onboarding_package",
+    types: ["partner_onboarding_package", "partner_documents", "partner_application"]
+  }
+];
+
 function UploadTypeSelector({
   selectedType,
   onChange
@@ -1609,35 +1637,42 @@ function UploadTypeSelector({
   selectedType: UploadType;
   onChange: (value: UploadType) => void;
 }) {
+  const activeGroup = UPLOAD_GROUPS.find(group => group.types.includes(selectedType)) ?? UPLOAD_GROUPS[0];
   return (
-    <section className="mb-6">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
-        업로드 종류
-      </div>
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
-        {UPLOAD_TYPES.filter((item) => item.showInMenu !== false || item.key === selectedType).map(
-          (item) => {
-          const selected = item.key === selectedType;
+    <section className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+      <nav aria-label="업로드 분야" className="grid w-full grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white p-1 sm:flex sm:w-auto">
+        {UPLOAD_GROUPS.map(group => {
+          const selected = group === activeGroup;
           return (
             <button
-              key={item.key}
+              key={group.defaultType}
               type="button"
-              onClick={() => onChange(item.key)}
+              aria-pressed={selected}
+              onClick={() => { if (!selected) onChange(group.defaultType); }}
               className={[
-                "rounded-xl border px-3 py-3 text-left transition",
+                "rounded-lg px-4 py-2 text-sm font-semibold transition sm:min-w-[110px]",
                 selected
-                  ? "border-blue-500 bg-blue-50"
-                  : "border-slate-200 bg-white hover:border-slate-300"
+                  ? "bg-slate-950 text-white"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               ].join(" ")}
             >
-              <div className="text-[11px] font-semibold text-slate-400">0{item.order}</div>
-              <div className="mt-1 text-sm font-semibold text-slate-900">{item.menuTitle}</div>
-              <div className="mt-1 text-xs leading-snug text-slate-500">{item.menuHint}</div>
+              {group.label}
             </button>
           );
-        }
-        )}
-      </div>
+        })}
+      </nav>
+      {activeGroup.options ? (
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+          업로드 방식
+          <select
+            value={selectedType}
+            onChange={event => onChange(event.target.value as UploadType)}
+            className="max-w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
+          >
+            {activeGroup.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+      ) : null}
     </section>
   );
 }
