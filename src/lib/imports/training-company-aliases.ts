@@ -14,6 +14,10 @@ const TRAINING_COMPANY_ALIAS_GROUPS: Array<{
     aliases: ["효성인포메이션", "에이치에스효성인포메이션시스템"]
   },
   {
+    canonicalName: "케이엠디엠",
+    aliases: ["KMDM"]
+  },
+  {
     canonicalName: "아름정보",
     aliases: ["포스텍"]
   }
