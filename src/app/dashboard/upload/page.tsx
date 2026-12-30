@@ -1350,14 +1350,6 @@ export default function UploadPage() {
             </div>
           ) : null}
 
-          {selectedType === "training_attendance_detail" &&
-          trainingAttendanceResult &&
-          !trainingAttendancePreview.loading &&
-          trainingAnalysisTotal === 0 ? (
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-              분석 결과가 0건입니다. 시트/컬럼 매핑을 확인한 뒤 다시 업로드해 주세요.
-            </div>
-          ) : null}
 
           {selectedType === "partner_contacts" &&
           partnerContactsPreview.summary.baseline_excluded > 0 ? (
@@ -1420,12 +1412,6 @@ export default function UploadPage() {
               <ResultLine label="제외(파일)" value={saveSummary.skipped ?? 0} />
               <ResultLine label="검토 필요" value={saveSummary.review ?? 0} />
               <ResultLine label="오류" value={saveSummary.errors} />
-              {selectedType === "training_attendance_detail" ? (
-                <>
-                  <ResultLine label="신규 교육" value={saveSummary.created_trainings ?? 0} />
-                  <ResultLine label="신규 참석자" value={saveSummary.created_attendees ?? 0} />
-                </>
-              ) : null}
             </div>
           ) : null}
         </div>
@@ -1546,12 +1532,6 @@ export default function UploadPage() {
           />
         ) : null}
 
-        {selectedType === "training_attendance_detail" && trainingAttendanceResult ? (
-          <TrainingAttendancePreviewTable
-            items={trainingAttendancePreview.items}
-            loading={trainingAttendancePreview.loading}
-          />
-        ) : null}
 
         {!partnerMasterResult &&
         !partnerContactsResult &&
@@ -1563,15 +1543,10 @@ export default function UploadPage() {
         ) : null}
       </section>
 
-      {selectedType === "training_attendance_detail" && trainingAttendanceResult ? (
-        <TrainingAttendanceDebugPanel result={trainingAttendanceResult} />
-      ) : null}
 
       {(selectedType === "partner_master" && partnerMasterPreview.items.length > 0) ||
       (selectedType === "partner_contacts" && partnerContactsPreview.items.length > 0) ||
-      (selectedType === "partner_equipment" && partnerEquipmentPreview.items.length > 0) ||
-      (selectedType === "training_attendance_detail" &&
-        trainingAttendancePreview.items.length > 0) ? (
+      (selectedType === "partner_equipment" && partnerEquipmentPreview.items.length > 0) ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
             <AlertTriangle size={16} />
